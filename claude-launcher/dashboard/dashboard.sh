@@ -14,6 +14,10 @@ source "$SCRIPT_DIR/layout_engine.sh"
 # 确保 frames 目录存在
 mkdir -p "$FRAME_DIR"
 
+# ── 布局常量 ──────────────────────────────────────────────────────────────
+PANEL_HEIGHT=17                                             # 顶栏固定 17 行
+PYTHON_RENDERER="$PROJECT_ROOT/dashboard_gui/catgirl_render.py"  # 猫娘渲染器
+
 # ── 终端设置 ──────────────────────────────────────────────────────────
 export TERM="${TERM:-xterm-256color}"
 
@@ -327,7 +331,7 @@ render_dashboard() {
     local term_w term_h left_w right_w space
     read -r term_w term_h <<< "$(layout_get_dims)"
     read -r left_w right_w <<< "$(layout_calc_zones "$term_w")"
-    space=$(layout_check_space "$term_h" 4)
+    space=$(layout_check_space "$term_h" "$PANEL_HEIGHT")
 
     # ── 2. 构建统一输出缓冲区（一次性输出，消除逐行渲染的闪烁） ──
     local buffer
@@ -353,7 +357,11 @@ render_dashboard() {
         cpu=$(get_cpu_usage)
         mem=$(get_mem_usage)
         branch=$(get_git_branch)
-        catgirl=$(render_frame "$state" "$frame_num")
+        catgirl=$(python3 "$PYTHON_RENDERER" \
+            --state "$state" --frame "$frame_num" --width "$left_w" 2>/dev/null)
+        if [ $? -ne 0 ] || [ -z "$catgirl" ]; then
+            catgirl=$(render_frame "$state" "$frame_num")
+        fi
         stats=$(build_stats_lines "$cpu" "$mem" "$state" "$branch")
         buffer+=$(layout_render_tight "$catgirl" "$stats" "$left_w" "$right_w" 2)
         buffer+=$'\033[K'
@@ -365,43 +373,27 @@ render_dashboard() {
             buffer+=$'\033[K'
         done
 
-    # ── 5. 空间充足 → 完整双栏模式 ──
+    # ── 5. 空间充足 → 完整双栏模式（左边留空，右侧显示监控） ──
     else
-        local cpu mem branch catgirl stats catgirl_lines stats_lines
+        local cpu mem branch stats stats_lines
         cpu=$(get_cpu_usage)
         mem=$(get_mem_usage)
         branch=$(get_git_branch)
-
-        catgirl=$(render_frame "$state" "$frame_num")
         stats=$(build_stats_lines "$cpu" "$mem" "$state" "$branch")
 
-        # 分行（同时截断到可用行数）
-        catgirl_lines=()
-        while IFS= read -r line; do catgirl_lines+=("$line"); done \
-            <<< "$(echo "$catgirl" | layout_clip_lines "$term_h")"
+        # 分行（截断到 PANEL_HEIGHT 行）
         stats_lines=()
         while IFS= read -r line; do stats_lines+=("$line"); done \
-            <<< "$(echo "$stats" | layout_clip_lines "$term_h")"
+            <<< "$(printf '%s\n' "$stats" | layout_clip_lines "$term_h")"
 
-        local max=${#catgirl_lines[@]}
-        [ "${#stats_lines[@]}" -gt "$max" ] && max="${#stats_lines[@]}"
-
-        # ── 输出固定 term_h 行，每一行都画虚线分隔符贯穿上下 ──
+        # ── 输出自适应行数：左侧留空顶格 ╎ 右侧监控 ──
         for ((i=0; i<term_h; i++)); do
             local sep_str
             sep_str=$(layout_sep_str "$i")
-            if [ "$i" -lt "$max" ]; then
-                local left="${catgirl_lines[$i]:-}"
-                local right="${stats_lines[$i]:-}"
-                left=$(layout_trunc_str "$left" "$left_w")
-                right=$(layout_trunc_str "$right" "$right_w")
-                local padded
-                padded=$(pad_right "$left" "$left_w")
-                buffer+="${padded}${sep_str}${right}"
-            else
-                # 空行也保持虚线贯穿效果
-                buffer+="$(printf '%*s' "$left_w" '')${sep_str}"
-            fi
+            local right="${stats_lines[$i]:-}"
+            right=$(layout_trunc_str "$right" "$right_w")
+            # 左侧留空（顶格到分隔符）
+            buffer+="$(printf '%*s' "$left_w" '')${sep_str}${right}"
             buffer+=$'\033[K'
             if [ $((i + 1)) -lt "$term_h" ]; then
                 buffer+=$'\n'
