@@ -358,7 +358,11 @@ render_dashboard() {
         buffer+=$(layout_render_tight "$catgirl" "$stats" "$left_w" "$right_w" 2)
         buffer+=$'\033[K'
         for ((i=2; i<term_h; i++)); do
-            buffer+=$'\n\033[K'
+            local sep_str
+            sep_str=$(layout_sep_str "$i")
+            buffer+=$'\n'
+            buffer+="$(printf '%*s' "$left_w" '')${sep_str}"
+            buffer+=$'\033[K'
         done
 
     # ── 5. 空间充足 → 完整双栏模式 ──
@@ -382,8 +386,10 @@ render_dashboard() {
         local max=${#catgirl_lines[@]}
         [ "${#stats_lines[@]}" -gt "$max" ] && max="${#stats_lines[@]}"
 
-        # ── 输出固定 term_h 行，每行先清尾再写内容 ──
+        # ── 输出固定 term_h 行，每一行都画虚线分隔符贯穿上下 ──
         for ((i=0; i<term_h; i++)); do
+            local sep_str
+            sep_str=$(layout_sep_str "$i")
             if [ "$i" -lt "$max" ]; then
                 local left="${catgirl_lines[$i]:-}"
                 local right="${stats_lines[$i]:-}"
@@ -391,7 +397,10 @@ render_dashboard() {
                 right=$(layout_trunc_str "$right" "$right_w")
                 local padded
                 padded=$(pad_right "$left" "$left_w")
-                buffer+="${padded} ┃ ${right}"
+                buffer+="${padded}${sep_str}${right}"
+            else
+                # 空行也保持虚线贯穿效果
+                buffer+="$(printf '%*s' "$left_w" '')${sep_str}"
             fi
             buffer+=$'\033[K'
             if [ $((i + 1)) -lt "$term_h" ]; then

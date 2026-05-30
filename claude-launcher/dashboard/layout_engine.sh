@@ -16,8 +16,19 @@
 #   layout_render_topbar W  渲染顶部分隔栏           输出: 分隔栏字符串
 # ────────────────────────────────────────────────────────────────────────────
 
-# 分隔符宽度（" ┃ " 占用 3 列）
+# 分隔符宽度（3 列）
 LAYOUT_SEP_WIDTH=3
+
+# ── 虚线分隔符 ─────────────────────────────────────────────────────────
+# 根据行号输出交替的虚线/空白分隔符，形成贯穿上下的虚线视觉效果喵！
+# 偶数行显示" ┊ "，奇数行显示"   "
+layout_sep_str() {
+    if [ $(( $1 % 2 )) -eq 0 ]; then
+        echo " ┊ "
+    else
+        echo "   "
+    fi
+}
 
 # ── 工具函数 ───────────────────────────────────────────────────────────
 # 这些函数被 dashboard.sh 和 layout_engine.sh 共同使用
@@ -232,9 +243,10 @@ layout_render_tight() {
     for ((i=0; i<max; i++)); do
         local left="${catgirl_lines[$i]:-}"
         local right="${stats_lines[$i]:-}"
-        local padded
+        local padded sep_str
         padded=$(pad_right "$left" "$left_w")
-        echo -ne "${padded} ┃ ${right}"
+        sep_str=$(layout_sep_str "$i")
+        echo -ne "${padded}${sep_str}${right}"
         [ $((i + 1)) -lt "$max" ] && echo
     done
 }
