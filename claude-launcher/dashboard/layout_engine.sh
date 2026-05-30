@@ -50,26 +50,22 @@ pad_right() {
 }
 
 # ── 获取终端/窗格尺寸 ───────────────────────────────────────────────────────
-# 优先从 tmux 获取窗格尺寸（最准确），无 tmux 时回退到 tput
-# 全局依赖: TMUX 环境变量
+# 用 stty 获取当前窗格尺寸，不依赖 tmux session 焦点，
+# 也不依赖 tput（后者在命令替换 $(...) 的 subshell 中会返回错误值喵！）
 # 输出: "WIDTH HEIGHT"（例: "181 17"）
+# 注意: stty size 返回 "ROWS COLS"，这里需要转换成 "COLS ROWS"！
 layout_get_dims() {
-    local width=80 height=24
+    local dims rows cols
 
-    if [ -n "${TMUX:-}" ]; then
-        width=$(tmux display-message -p '#{pane_width}' 2>/dev/null | tr -d ' ')
-        height=$(tmux display-message -p '#{pane_height}' 2>/dev/null | tr -d ' ')
-    fi
+    dims=$(stty size 2>/dev/null) || { echo "80 24"; return; }
+    rows="${dims%% *}"
+    cols="${dims#* }"
 
-    # 回退检测
-    if [ -z "$width" ] || [ "$width" -lt 10 ]; then
-        width=$(tput cols 2>/dev/null || echo 80)
-    fi
-    if [ -z "$height" ] || [ "$height" -lt 1 ]; then
-        height=$(tput lines 2>/dev/null || echo 24)
-    fi
+    # 保险检查
+    [ -z "$cols" ] || [ "$cols" -lt 10 ] && cols=80
+    [ -z "$rows" ] || [ "$rows" -lt 1 ] && rows=24
 
-    echo "$width $height"
+    echo "$cols $rows"
 }
 
 # ── 计算左右分区宽度 ────────────────────────────────────────────────────────
