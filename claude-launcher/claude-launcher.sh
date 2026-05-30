@@ -90,6 +90,12 @@ sleep 0.8
 # 切换到项目目录再启动，确保 CLAUDE.md 被加载
 tmux send-keys -t "$SESSION_NAME:claude.1" "cd '$SCRIPT_DIR' && claude" Enter
 
+# ── 启动 GUI 桌面窗口（后台） ──────────────────────────────────────
+echo -e "  ${GREEN}✦ 启动 GUI 桌面窗口...${NC}"
+python3 "$SCRIPT_DIR/dashboard_gui/main.py" &
+GUI_PID=$!
+echo -e "  ${GREEN}✓ GUI 已启动 (PID: $GUI_PID)${NC}\n"
+
 # ── tmux 窗口美化与交互配置 ───────────────────────────────────────────
 tmux set-option -t "$SESSION_NAME" status off          # 隐藏 tmux 状态栏（用我们的仪表盘替代）
 tmux set-option -t "$SESSION_NAME" pane-border-status top
@@ -121,6 +127,11 @@ echo ""
 cleanup() {
     echo -e "\n  ${YELLOW}正在关闭...${NC}"
     tmux kill-session -t "$SESSION_NAME" 2>/dev/null || true
+    # 关闭 GUI 桌面窗口
+    if [ -n "$GUI_PID" ] && kill -0 "$GUI_PID" 2>/dev/null; then
+        kill "$GUI_PID" 2>/dev/null || true
+        echo -e "  ${GREEN}✓ GUI 已关闭${NC}"
+    fi
     echo -e "  ${GREEN}已退出。下次运行 ./claude-launcher.sh 即可重启${NC}"
 }
 trap cleanup EXIT INT TERM
