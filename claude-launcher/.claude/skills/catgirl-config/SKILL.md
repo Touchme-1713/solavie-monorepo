@@ -1,6 +1,6 @@
 ---
 name: catgirl-config
-description: 管理和调整猫娘仪表盘（dashboard）的所有配置项。包括：查看配置、修改动画参数（帧数/速度/模式）、切换预设方案、验证配置完整性、重启仪表盘、检查运行状态。适用于 claude-launcher 项目中的 tmux 仪表盘系统。当用户提到"调整仪表盘"、"修改猫娘"、"配置动画"、"切换预设"等关键词时触发。
+description: 管理和调整猫娘仪表盘（dashboard）的所有配置项。包括：查看配置、修改布局参数、切换预设方案、验证配置完整性、重启仪表盘、检查运行状态。适用于 claude-launcher 项目中的 tmux 仪表盘系统。当用户提到"调整仪表盘"、"修改猫娘"、"配置动画"、"切换预设"等关键词时触发。
 allowed-tools:
   - Bash
   - Read
@@ -18,8 +18,8 @@ allowed-tools:
 ## 配置文件
 
 核心配置位于 **`dashboard/config.sh`**，包含：
-- 动画参数（ANIM_CONFIG 数组）
-- 渲染参数（CHAFA_SIZE, LEFT_COL_WIDTH 等）
+- 帧尺寸参数（TEXT_FRAME_W, TEXT_FRAME_H）
+- 布局参数（LAYOUT_LEFT_RATIO, LAYOUT_MIN_LEFT 等）
 - 进度条样式（BAR_TOTAL, BAR_FILL, BAR_EMPTY）
 - 状态检测（POLL_INTERVAL, STATE_SIGNAL_FILE）
 
@@ -35,13 +35,13 @@ PROJECT=/Users/clstmleng/Projects/claude-launcher
 bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh list
 
 # 查看某配置项
-bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh get CHAFA_SIZE
+bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh get BAR_TOTAL
 
 # 修改配置项
-bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set LEFT_COL_WIDTH 40
+bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set LAYOUT_LEFT_RATIO 0.72
 
 # 应用预设
-bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh preset fast
+bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh preset wide
 
 # 验证配置
 bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh validate
@@ -57,40 +57,41 @@ bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh status
 
 ## 配置详解
 
-### 1️⃣ 动画参数（ANIM_CONFIG）
+### 1️⃣ 帧尺寸配置
 
-每个状态有 3 个参数，格式为 `"frames:N;speed:X;mode:M"`：
+| 参数 | 默认值 | 说明 |
+|------|:------:|------|
+| `TEXT_FRAME_W` | `80` | Master 手绘文本像素帧宽度（字符数） |
+| `TEXT_FRAME_H` | `40` | Master 手绘文本像素帧高度（行数） |
 
-| 状态 | 用途 | 参数说明 |
-|:----:|------|---------|
-| `idle` | 待机 | frames=帧数, speed=秒/帧, mode=loop\|ping-pong |
-| `thinking` | 思考中 | 同上 |
-| `working` | 工作中 | 同上 |
-| `waiting` | 等待确认 | 同上 |
+仪表盘根据这些尺寸动态计算窗格布局。
 
-**参数详解：**
-- **frames**: 帧数量（该状态目录下有多少个 PNG 帧文件，2~6 推荐）
-- **speed**: 每帧播放秒数（0.1=极快, 0.5=正常, 2.0=缓慢）
-- **mode**: 循环模式
-  - `loop` — 1→2→3→1→2→3...（重复动作）
-  - `ping-pong` — 1→2→3→2→1→2→3...（来回摆动，更自然）
+### 2️⃣ 布局配置
+
+| 参数 | 默认值 | 说明 |
+|------|:------:|------|
+| `LAYOUT_LEFT_RATIO` | `0.62` | 左栏（猫娘动画区）占比 |
+| `LAYOUT_MIN_LEFT` | `60` | 左栏最小宽度（字符数） |
+| `LAYOUT_MAX_LEFT` | `90` | 左栏最大宽度（0=不限制） |
+| `LAYOUT_MIN_RIGHT` | `30` | 右栏最小宽度 |
+| `LAYOUT_MAX_LINES` | `0` | 最大渲染行数（0=自动） |
+| `LAYOUT_SAFE_PAD` | `0` | 底部安全边距 |
+| `WIDGET_ORDER` | `cpu mem state gitclock` | 右侧监控组件顺序 |
 
 **示例调整：**
 
 ```bash
-# 修改思考动画：6帧，每秒2帧（0.5秒/帧），ping-pong模式
-bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set ANIM_thinking "frames:6;speed:0.5;mode:ping-pong"
+# 猫娘区加宽
+bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set LAYOUT_LEFT_RATIO 0.72
 
-# 修改工作动画：3帧，极快（0.1秒/帧），loop模式
-bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set ANIM_working "frames:3;speed:0.1;mode:loop"
+# 只显示 CPU 和状态
+bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set WIDGET_ORDER "cpu state"
 ```
 
-### 2️⃣ 渲染参数
+### 3️⃣ 进度条样式
 
 | 参数 | 默认值 | 说明 |
 |------|:------:|------|
-| `CHAFA_SIZE` | `28x4` | chafa 输出尺寸（宽x高字符数） |
-| `LEFT_COL_WIDTH` | `32` | 猫娘动画区宽度（字符数） |
 | `BAR_TOTAL` | `10` | 进度条总段数 |
 | `BAR_FILL` | `█` | 进度条已用字符 |
 | `BAR_EMPTY` | `░` | 进度条空闲字符 |
@@ -98,9 +99,6 @@ bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set ANIM_w
 **示例调整：**
 
 ```bash
-# 猫娘区加宽（适合更宽的像素画）
-bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set LEFT_COL_WIDTH 40
-
 # 更精细的进度条（20段）
 bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set BAR_TOTAL 20
 
@@ -109,7 +107,7 @@ bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set BAR_FI
 bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set BAR_EMPTY "□"
 ```
 
-### 3️⃣ 系统参数
+### 4️⃣ 系统参数
 
 | 参数 | 默认值 | 说明 |
 |------|:------:|------|
@@ -123,55 +121,61 @@ bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set BAR_EM
 ```bash
 bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh preset default
 ```
-标准均衡配置，适合日常使用。
+标准均衡布局，适合日常使用。
 
 ### 2. relaxed — 慢速省电
 ```bash
 bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh preset relaxed
 ```
-动画速度放慢，检测间隔加长，适合长时间挂机时省电。
+检测间隔加长（1s），适合长时间挂机时省电。
 
 ### 3. fast — 快速响应
 ```bash
 bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh preset fast
 ```
-动画更流畅，状态切换响应更快，适合演示或追求体验。
+状态切换响应更快（0.15s），适合演示或追求体验。
 
 ### 4. minimal — 极简布局
 ```bash
 bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh preset minimal
 ```
-缩小猫娘区，精简进度条，适合小屏幕终端。
+精简进度条（5段），适合小屏幕终端。
 
 ### 5. wide — 宽屏布局
 ```bash
 bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh preset wide
 ```
-扩大猫娘区，进度条更精细，适合宽屏显示器。
+扩大猫娘区（72%），进度条更精细（15段），适合宽屏显示器。
+
+### 6. narrow — 窄栏布局
+```bash
+bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh preset narrow
+```
+缩窄猫娘区（50%），适合竖向分割的窄屏场景。
 
 ---
 
 ## 工作流示例
 
-### 场景 A：调整思考动画速度
+### 场景 A：调整猫娘区宽度
 
 ```bash
-# 1. 查看当前思考动画配置
-bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh get ANIM_thinking
-# → 输出: frames:4;speed:0.5;mode:ping-pong
+# 1. 查看当前布局配置
+bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh get LAYOUT_LEFT_RATIO
+# → 输出: 0.62
 
-# 2. 改慢一些（1秒/帧）
-bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set ANIM_thinking "frames:4;speed:1.0;mode:ping-pong"
+# 2. 加宽到 0.72
+bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set LAYOUT_LEFT_RATIO 0.72
 
 # 3. 重启仪表盘生效
 bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh restart
 ```
 
-### 场景 B：切换到快速模式并验证
+### 场景 B：切换到宽屏模式并验证
 
 ```bash
-# 1. 应用快速预设
-bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh preset fast
+# 1. 应用宽屏预设
+bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh preset wide
 
 # 2. 验证配置
 bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh validate
@@ -195,27 +199,32 @@ bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh restart
 
 ---
 
-## 像素帧素材管理
+## 手绘像素帧素材管理
 
-帧素材放在 `dashboard/frames/` 下，按状态分目录：
+帧素材放在 `dashboard/frames/` 下，按状态分目录。每个目录一个 `frame.txt`：
 
 ```
 dashboard/frames/
-├── idle/         待机帧 PNG
-├── thinking/     思考帧 PNG
-├── working/      工作帧 PNG
-└── waiting/      等待帧 PNG
+├── idle/frame.txt        ← 待机帧（Master 手绘）
+├── thinking/frame.txt    ← 思考帧（Master 重点准备）
+├── working/frame.txt     ← 工作帧
+└── waiting/frame.txt     ← 等待帧
 ```
-
-**调整动画配置时需保证：** `ANIM_CONFIG` 中的 `frames` 数量 **≤** 对应目录下实际 PNG 文件数量。
 
 **查看现有帧素材：**
 ```bash
 for s in idle thinking working waiting; do
-  count=$(ls "$PROJECT/dashboard/frames/$s"/*.png 2>/dev/null | wc -l | tr -d ' ')
-  echo "$s: $count 帧"
+  f="$PROJECT/dashboard/frames/$s/frame.txt"
+  if [ -f "$f" ]; then
+    lines=$(wc -l < "$f" | tr -d ' ')
+    echo "$s: frame.txt ($lines 行) ✓"
+  else
+    echo "$s: 无素材"
+  fi
 done
 ```
+
+> 详见像素画制作说明：`/Users/clstmleng/Projects/pixel-animation-format.md`
 
 ---
 
@@ -258,13 +267,16 @@ npx tweakcc --apply
 
 | 键名 | 类型 | 说明 |
 |------|:----:|------|
-| `CHAFA_SIZE` | 字符串 | chafa 输出尺寸，如 `"28x4"` |
-| `LEFT_COL_WIDTH` | 数字 | 猫娘区宽度，如 `32` |
+| `TEXT_FRAME_W` | 数字 | 文本帧宽度，如 `80` |
+| `TEXT_FRAME_H` | 数字 | 文本帧高度，如 `40` |
+| `LAYOUT_LEFT_RATIO` | 小数 | 左栏比例，如 `0.62` |
+| `LAYOUT_MIN_LEFT` | 数字 | 左栏最小宽，如 `60` |
+| `LAYOUT_MAX_LEFT` | 数字 | 左栏最大宽，如 `90` |
+| `LAYOUT_MIN_RIGHT` | 数字 | 右栏最小宽，如 `30` |
+| `LAYOUT_MAX_LINES` | 数字 | 最大行数，如 `0` |
+| `LAYOUT_SAFE_PAD` | 数字 | 安全边距，如 `0` |
+| `WIDGET_ORDER` | 字符串 | 组件顺序，如 `"cpu mem state gitclock"` |
 | `BAR_TOTAL` | 数字 | 进度条分段数，如 `10` |
 | `BAR_FILL` | 字符 | 进度条已用，如 `█` |
 | `BAR_EMPTY` | 字符 | 进度条空闲，如 `░` |
 | `POLL_INTERVAL` | 小数 | 检测间隔秒数，如 `0.3` |
-| `ANIM_idle` | 字符串 | 待机动画配置，如 `"frames:3;speed:2.0;mode:ping-pong"` |
-| `ANIM_thinking` | 字符串 | 思考动画配置 |
-| `ANIM_working` | 字符串 | 工作动画配置 |
-| `ANIM_waiting` | 字符串 | 等待动画配置 |

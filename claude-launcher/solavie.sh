@@ -42,12 +42,7 @@ check_dep() {
 echo -e "  ${BOLD}检查依赖...${NC}"
 
 check_dep tmux       || echo -e "    ${RED}✗ tmux${NC}"
-check_dep chafa      || echo -e "    ${YELLOW}⚠ chafa (可选，安装后支持PNG像素画渲染)${NC}"
-
-# chafa 可选，提醒安装
-if ! command -v chafa &>/dev/null; then
-    echo -e "  ${YELLOW}  → 建议安装 chafa: brew install chafa${NC}"
-fi
+# 文本像素帧模式：无需 chafa，Master 手绘帧直接展示喵~
 
 # 检查是否缺少关键依赖
 if [ ${#MISSING[@]} -gt 0 ]; then

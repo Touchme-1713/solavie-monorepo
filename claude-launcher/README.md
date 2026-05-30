@@ -17,10 +17,10 @@
 
 ## ✨ 功能
 
-- **🐱 猫娘像素动画** — 顶栏左侧实时显示猫娘动画
+- **🐱 猫娘像素动画** — 顶栏左侧实时显示猫娘手绘像素画
   - 根据 Claude 状态自动切换：思考/工作/待机/等待
-  - 支持 PNG 像素帧序列 + chafa 彩色 ANSI 渲染
-  - 无帧素材时显示文字 fallback
+  - 使用 Master 手绘文本像素帧（frame.txt），无需外部依赖
+  - 支持 ANSI 彩色转义码，效果丰富
 - **📊 系统状态监控** — 顶栏右侧显示实时数据
   - CPU / 内存使用率（视觉进度条）
   - Claude 当前状态（思考/工作/待机/等待）
@@ -32,23 +32,24 @@
 | 工具 | 必需 | 安装命令 | 用途 |
 |:----:|:----:|---------|------|
 | **tmux** | ✅ 必需 | `brew install tmux` | 分屏容器 |
-| **chafa** | ⚠️ 推荐 | `brew install chafa` | PNG 像素画 → ANSI 渲染 |
 | **jq** | 可选 | `brew install jq` | 状态检测（更准确） |
 | **TweakCC** | 可选 | `npx tweakcc` | 自定义思考词/主题 |
+
+> **无需 chafa！** 使用 Master 手绘文本像素帧，开箱即用喵~
 
 ## 🚀 快速开始
 
 ### 1. 安装依赖
 
 ```bash
-brew install tmux chafa jq
+brew install tmux jq
 ```
 
 ### 2. 启动
 
 ```bash
 cd /Users/clstmleng/Projects/claude-launcher
-chmod +x claude-launcher.sh dashboard/dashboard.sh hooks/state-signal.sh
+chmod +x claude-launcher.sh hooks/state-signal.sh
 ./claude-launcher.sh
 ```
 
@@ -59,23 +60,16 @@ chmod +x claude-launcher.sh dashboard/dashboard.sh hooks/state-signal.sh
 ```
 dashboard/frames/
 ├── idle/
-│   ├── 01.png
-│   ├── 02.png
-│   └── 03.png
-├── thinking/          ← 主重点准备
-│   ├── 01.png
-│   ├── 02.png
-│   ├── 03.png
-│   └── 04.png
+│   └── frame.txt          ← 待机像素画
+├── thinking/              ← 主重点准备
+│   └── frame.txt          ← 思考像素画
 ├── working/
-│   ├── 01.png
-│   └── 02.png
+│   └── frame.txt          ← 工作像素画
 └── waiting/
-    ├── 01.png
-    └── 02.png
+    └── frame.txt          ← 等待像素画
 ```
 
-> 每帧推荐 60×30px，PNG 透明背景，所有帧同尺寸
+> 每帧推荐 80×40 字符，UTF-8 编码纯文本，可包含 ANSI 彩色转义码
 
 ### 4. 自定义思考词（可选）
 
@@ -105,13 +99,14 @@ npx tweakcc --apply
 
 | 配置项 | 默认值 | 说明 |
 |--------|--------|------|
-| `ANIM_CONFIG[idle]` | 3帧, 2s, ping-pong | 待机动画参数 |
-| `ANIM_CONFIG[thinking]` | 4帧, 0.5s, ping-pong | 思考动画参数（重点调这个） |
-| `ANIM_CONFIG[working]` | 2帧, 0.2s, loop | 工作动画参数 |
-| `ANIM_CONFIG[waiting]` | 2帧, 0.8s, ping-pong | 等待动画参数 |
-| `LEFT_COL_WIDTH` | 32 | 猫娘动画区宽度（字符数） |
+| `TEXT_FRAME_W` | 80 | 文本像素帧宽度（字符数） |
+| `TEXT_FRAME_H` | 40 | 文本像素帧高度（行数） |
+| `LAYOUT_LEFT_RATIO` | 0.62 | 左栏（猫娘区）占比 |
+| `LAYOUT_MIN_LEFT` | 60 | 左栏最小宽度 |
+| `LAYOUT_MAX_LEFT` | 90 | 左栏最大宽度 |
+| `WIDGET_ORDER` | cpu mem state gitclock | 右侧监控组件顺序 |
 | `BAR_TOTAL` | 10 | 进度条总段数 |
-| `STATE_SIGNAL_FILE` | /tmp/claude-catgirl-state | 状态信号文件路径 |
+| `POLL_INTERVAL` | 0.3 | 状态检测间隔（秒） |
 
 ## ⌨️ 快捷键
 
@@ -130,9 +125,13 @@ claude-launcher/
 ├── claude-launcher.sh      # 🚀 入口脚本
 ├── dashboard/
 │   ├── config.sh           # ⚙️ 全局配置
-│   ├── dashboard.sh        # 🖥️ 渲染引擎
-│   └── frames/             # 🎞️ 像素帧素材（由你提供）
-│       └── .gitkeep
+│   ├── catgirl_pane.sh     # 🐱 左窗格：猫娘像素帧渲染
+│   ├── monitor_pane.sh     # 📊 右窗格：系统监控
+│   └── frames/             # 🎞️ 手绘文本像素帧素材
+│       ├── idle/frame.txt
+│       ├── thinking/frame.txt
+│       ├── working/frame.txt
+│       └── waiting/frame.txt
 ├── hooks/
 │   ├── hooks.json          # 🪝 钩子配置
 │   └── state-signal.sh     # 📡 状态信号
@@ -155,7 +154,7 @@ rm -f /tmp/claude-catgirl-state
 
 ## 🎯 提示
 
-- **先不放像素帧也能用** — 没帧时显示文本猫咪，效果也不错
+- **先不放帧也能用** — 没 frame.txt 时显示文字猫咪，效果也不错
 - **性能** — 仪表盘只占 ~0.5% CPU，几乎无感知
 - **状态检测不灵敏？** — 装好 `hooks/hooks.json` 钩子即可精确感知状态
 - **配合 TweakCC** 使用效果更佳，可以自定义思考动词为猫娘口吻

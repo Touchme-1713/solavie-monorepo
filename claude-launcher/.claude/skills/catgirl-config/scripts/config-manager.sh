@@ -17,7 +17,8 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 SKILL_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 PROJECT_DIR="$(cd "$SKILL_DIR/../../.." && pwd)"
 CONFIG_FILE="$PROJECT_DIR/dashboard/config.sh"
-DASHBOARD_SCRIPT="$PROJECT_DIR/dashboard/dashboard.sh"
+CATGIRL_SCRIPT="$PROJECT_DIR/dashboard/catgirl_pane.sh"
+MONITOR_SCRIPT="$PROJECT_DIR/dashboard/monitor_pane.sh"
 LAUNCHER_SCRIPT="$PROJECT_DIR/claude-launcher.sh"
 SESSION_NAME="${SESSION_NAME:-claude-catgirl}"
 
@@ -31,35 +32,21 @@ NC='\033[0m'
 
 # ── 辅助 ──────────────────────────────────────────────────────────────
 
-# 兼容 bash 3.2（macOS 默认）：转小写
-to_lower() {
-    echo "$1" | tr '[:upper:]' '[:lower:]'
-}
-
-# 从 config.sh 中提取变量值（跨平台兼容，不用 grep -P）
-# 用法: extract_val <文件名> <正则模式>
-extract_val() {
-    local file="$1"
-    local pattern="$2"
-    # macOS sed 提取匹配后的值
-    sed -n "s/${pattern}/\1/p" "$file" 2>/dev/null | head -1
-}
-
-# 提取引号内的值: KEY="VALUE"   (# 注释也吃掉)
+# 提取引号内的值: KEY="VALUE"
 extract_quoted() {
     local file="$1"
     local key="$2"
     sed -n "s/^${key}=\"\(.*\)\".*/\1/p" "$file" 2>/dev/null | head -1
 }
 
-# 提取无引号的值: KEY=VALUE    (# 注释也吃掉)
+# 提取无引号的值: KEY=VALUE
 extract_raw() {
     local file="$1"
     local key="$2"
     sed -n "s/^${key}=\([^\"#]*\).*/\1/p" "$file" 2>/dev/null | head -1 | tr -d ' '
 }
 
-# 提取数值: KEY=123    (# 注释也吃掉)
+# 提取数值: KEY=123
 extract_num() {
     local file="$1"
     local key="$2"
@@ -68,7 +55,6 @@ extract_num() {
 
 # ── 配置值读取 ────────────────────────────────────────────────────────
 
-# 从 config.sh 中读取某个变量的值
 read_config_val() {
     local key="$1"
     local file="$CONFIG_FILE"
@@ -89,30 +75,8 @@ read_config_val() {
     echo ""
 }
 
-# 读取 ANIM_CONFIG[state] 的值（带 # 注释也处理）
-read_anim_config() {
-    local state="$1"
-    local file="$CONFIG_FILE"
-    local raw
-    # 匹配 ANIM_CONFIG[idle]="..."
-    raw=$(sed -n "s/^ANIM_CONFIG\[${state}\]=\"\(.*\)\".*/\1/p" "$file" 2>/dev/null | head -1)
-    # 去掉行尾的 # 注释
-    echo "$raw" | sed 's/[[:space:]]*#.*$//' | sed 's/[[:space:]]*$//'
-}
-
-# 解析动画配置字段: "frames:3;speed:2.0;mode:ping-pong"
-parse_anim_field() {
-    local config="$1"
-    local field="$2"
-    # 匹配 field:value; 或 field:value 结尾，去掉尾部空格和注释
-    local val
-    val=$(echo "$config" | sed "s/.*${field}:\([^;]*\).*/\1/")
-    echo "$val" | sed 's/[[:space:]]*#.*$//' | sed 's/[[:space:]]*$//'
-}
-
 # ── 配置值写入 ────────────────────────────────────────────────────────
 
-# 修改 config.sh 中的某个变量值
 write_config() {
     local key="$1"
     local value="$2"
@@ -122,12 +86,6 @@ write_config() {
     cp "$file" "$file.bak" 2>/dev/null
 
     case "$key" in
-        CHAFA_SIZE)
-            sed -i '' "s/^CHAFA_SIZE=\".*\"/CHAFA_SIZE=\"${value}\"/" "$file"
-            ;;
-        LEFT_COL_WIDTH)
-            sed -i '' "s/^LEFT_COL_WIDTH=[0-9]*/LEFT_COL_WIDTH=${value}/" "$file"
-            ;;
         BAR_TOTAL)
             sed -i '' "s/^BAR_TOTAL=[0-9]*/BAR_TOTAL=${value}/" "$file"
             ;;
@@ -140,14 +98,32 @@ write_config() {
         POLL_INTERVAL)
             sed -i '' "s/^POLL_INTERVAL=[0-9.]*/POLL_INTERVAL=${value}/" "$file"
             ;;
-        ANIM_*)
-            local state="${key#ANIM_}"
-            state=$(to_lower "$state")
-            # 匹配 ANIM_CONFIG[状态]="..."
-            sed -i '' "s/^ANIM_CONFIG\[${state}\]=\"[^\"]*\"/ANIM_CONFIG[${state}]=\"${value}\"/" "$file"
+        TEXT_FRAME_W)
+            sed -i '' "s/^TEXT_FRAME_W=[0-9]*/TEXT_FRAME_W=${value}/" "$file"
+            ;;
+        TEXT_FRAME_H)
+            sed -i '' "s/^TEXT_FRAME_H=[0-9]*/TEXT_FRAME_H=${value}/" "$file"
+            ;;
+        LAYOUT_LEFT_RATIO)
+            sed -i '' "s/^LAYOUT_LEFT_RATIO=[0-9.]*/LAYOUT_LEFT_RATIO=${value}/" "$file"
+            ;;
+        LAYOUT_MIN_LEFT)
+            sed -i '' "s/^LAYOUT_MIN_LEFT=[0-9]*/LAYOUT_MIN_LEFT=${value}/" "$file"
+            ;;
+        LAYOUT_MAX_LEFT)
+            sed -i '' "s/^LAYOUT_MAX_LEFT=[0-9]*/LAYOUT_MAX_LEFT=${value}/" "$file"
+            ;;
+        LAYOUT_MIN_RIGHT)
+            sed -i '' "s/^LAYOUT_MIN_RIGHT=[0-9]*/LAYOUT_MIN_RIGHT=${value}/" "$file"
+            ;;
+        WIDGET_ORDER)
+            sed -i '' "s/^WIDGET_ORDER=\"[^\"]*\"/WIDGET_ORDER=\"${value}\"/" "$file"
             ;;
         *)
             echo -e "${RED}✗ 未知配置项: ${key}${NC}"
+            echo -e "  可用配置项: TEXT_FRAME_W TEXT_FRAME_H LAYOUT_LEFT_RATIO"
+            echo -e "             LAYOUT_MIN_LEFT LAYOUT_MAX_LEFT LAYOUT_MIN_RIGHT"
+            echo -e "             WIDGET_ORDER BAR_TOTAL BAR_FILL BAR_EMPTY POLL_INTERVAL"
             return 1
             ;;
     esac
@@ -165,29 +141,22 @@ validate_config() {
 
     # 检查文件是否存在
     [ ! -f "$CONFIG_FILE" ] && { echo -e "${RED}✗ 缺少 config.sh${NC}"; errors=$((errors+1)); }
-    [ ! -f "$DASHBOARD_SCRIPT" ] && { echo -e "${RED}✗ 缺少 dashboard.sh${NC}"; errors=$((errors+1)); }
+    [ ! -f "$CATGIRL_SCRIPT" ] && { echo -e "${RED}✗ 缺少 catgirl_pane.sh${NC}"; errors=$((errors+1)); }
 
     # 检查必要变量
-    for var in CHAFA_SIZE LEFT_COL_WIDTH BAR_TOTAL; do
+    for var in TEXT_FRAME_W TEXT_FRAME_H BAR_TOTAL POLL_INTERVAL; do
         val=$(read_config_val "$var")
         [ -z "$val" ] && { echo -e "${RED}✗ ${var} 未设置${NC}"; errors=$((errors+1)); }
     done
 
-    # 检查动画配置
-    for state in idle thinking working waiting; do
-        config=$(read_anim_config "$state")
-        [ -z "$config" ] && { echo -e "${YELLOW}⚠ ANIM_CONFIG[${state}] 未设置${NC}"; errors=$((errors+1)); }
-    done
-
-    # 检查 frames 目录（macOS bash 3.2 用 declare 代替 local）
+    # 检查 frames 目录
     for state in idle thinking working waiting; do
         dir="$PROJECT_DIR/dashboard/frames/$state"
-        if [ -d "$dir" ]; then
-            count=0
-            count=$(ls "$dir"/*.png 2>/dev/null | wc -l | tr -d ' ')
-            echo -e "  ${GREEN}✓ frames/${state}/  (${count} 帧)${NC}"
+        if [ -f "$dir/frame.txt" ]; then
+            local lines=$(wc -l < "$dir/frame.txt" 2>/dev/null | tr -d ' ')
+            echo -e "  ${GREEN}✓ frames/${state}/frame.txt (${lines} 行)${NC}"
         else
-            echo -e "  ${YELLOW}⚠ frames/${state}/  (空，使用文字 fallback)${NC}"
+            echo -e "  ${YELLOW}⚠ frames/${state}/frame.txt 不存在（使用文字 fallback）${NC}"
         fi
     done
 
@@ -210,43 +179,40 @@ apply_preset() {
 
     case "$preset" in
         default|normal)
-            write_config "ANIM_idle" "frames:3;speed:2.0;mode:ping-pong"
-            write_config "ANIM_thinking" "frames:4;speed:0.5;mode:ping-pong"
-            write_config "ANIM_working" "frames:2;speed:0.2;mode:loop"
-            write_config "ANIM_waiting" "frames:2;speed:0.8;mode:ping-pong"
-            write_config "LEFT_COL_WIDTH" "32"
+            write_config "LAYOUT_LEFT_RATIO" "0.62"
+            write_config "LAYOUT_MIN_LEFT" "60"
+            write_config "LAYOUT_MAX_LEFT" "90"
+            write_config "BAR_TOTAL" "10"
             write_config "POLL_INTERVAL" "0.3"
-            echo -e "${GREEN}✓ 已应用默认预设${NC}"
+            echo -e "${GREEN}✓ 已应用默认布局预设${NC}"
             ;;
         relaxed|慢速)
-            write_config "ANIM_idle" "frames:3;speed:3.0;mode:ping-pong"
-            write_config "ANIM_thinking" "frames:4;speed:1.0;mode:ping-pong"
-            write_config "ANIM_working" "frames:2;speed:0.5;mode:loop"
-            write_config "ANIM_waiting" "frames:2;speed:1.5;mode:ping-pong"
             write_config "POLL_INTERVAL" "1.0"
             echo -e "${GREEN}✓ 已应用慢速/省电预设${NC}"
             ;;
         fast|快速)
-            write_config "ANIM_idle" "frames:2;speed:1.0;mode:ping-pong"
-            write_config "ANIM_thinking" "frames:4;speed:0.3;mode:ping-pong"
-            write_config "ANIM_working" "frames:2;speed:0.1;mode:loop"
-            write_config "ANIM_waiting" "frames:2;speed:0.5;mode:ping-pong"
             write_config "POLL_INTERVAL" "0.15"
-            echo -e "${GREEN}✓ 已应用快速模式${NC}"
+            echo -e "${GREEN}✓ 已应用快速检测预设${NC}"
             ;;
         minimal|极简)
-            write_config "LEFT_COL_WIDTH" "20"
             write_config "BAR_TOTAL" "5"
             echo -e "${GREEN}✓ 已应用极简布局${NC}"
             ;;
         wide|宽屏)
-            write_config "LEFT_COL_WIDTH" "40"
+            write_config "LAYOUT_LEFT_RATIO" "0.72"
+            write_config "LAYOUT_MAX_LEFT" "110"
             write_config "BAR_TOTAL" "15"
             echo -e "${GREEN}✓ 已应用宽屏布局${NC}"
             ;;
+        narrow|窄栏)
+            write_config "LAYOUT_LEFT_RATIO" "0.50"
+            write_config "LAYOUT_MIN_LEFT" "40"
+            write_config "LAYOUT_MAX_LEFT" "65"
+            echo -e "${GREEN}✓ 已应用窄栏布局${NC}"
+            ;;
         *)
             echo -e "${RED}✗ 未知预设: ${preset}${NC}"
-            echo -e "  可用预设: default, relaxed, fast, minimal, wide"
+            echo -e "  可用预设: default, relaxed, fast, minimal, wide, narrow"
             return 1
             ;;
     esac
@@ -258,12 +224,13 @@ apply_preset() {
 restart_dashboard() {
     echo -e "${YELLOW}重启仪表盘...${NC}"
 
-    # 检查 tmux 会话状态
     if tmux has-session -t "$SESSION_NAME" 2>/dev/null; then
-        # 重启顶栏的仪表盘
         tmux send-keys -t "$SESSION_NAME:claude.0" "C-c" Enter
         sleep 1
-        tmux send-keys -t "$SESSION_NAME:claude.0" "bash '$DASHBOARD_SCRIPT'" Enter
+        tmux send-keys -t "$SESSION_NAME:claude.0" "bash '$CATGIRL_SCRIPT'" Enter
+        tmux send-keys -t "$SESSION_NAME:claude.1" "C-c" Enter
+        sleep 0.5
+        tmux send-keys -t "$SESSION_NAME:claude.1" "bash '$MONITOR_SCRIPT'" Enter
         echo -e "${GREEN}✓ 仪表盘已重启${NC}"
     else
         echo -e "${YELLOW}⚠ 仪表盘未在运行，启动方式:${NC}"
@@ -275,27 +242,23 @@ check_status() {
     echo -e "${BOLD}🐱 猫娘仪表盘状态${NC}"
     echo ""
 
-    # tmux 会话
     if tmux has-session -t "$SESSION_NAME" 2>/dev/null; then
         echo -e "  ${GREEN}✓ tmux 会话: 运行中${NC}"
-        # 检查各窗格
-        local pane0_cmd=$(tmux list-panes -t "$SESSION_NAME:claude" -F '#{pane_index} #{pane_current_command}' 2>/dev/null)
-        echo "  ${pane0_cmd}" | while read line; do
+        local pane_info=$(tmux list-panes -t "$SESSION_NAME:claude" -F '#{pane_index} #{pane_current_command}' 2>/dev/null)
+        echo "  ${pane_info}" | while read line; do
             echo "    窗格: $line"
         done
     else
         echo -e "  ${YELLOW}⚠ tmux 会话: 未运行${NC}"
     fi
 
-    # 信号文件
     if [ -f "/tmp/claude-catgirl-state" ]; then
         local state=$(cat /tmp/claude-catgirl-state 2>/dev/null)
         echo -e "  ${GREEN}✓ 状态信号: ${state}${NC}"
     else
-        echo -e "  ${YELLOW}⚠ 状态信号: 无 (仪表盘未运行或钩子未安装)${NC}"
+        echo -e "  ${YELLOW}⚠ 状态信号: 无（仪表盘未运行或钩子未安装）${NC}"
     fi
 
-    # Claude 进程
     local pid=$(pgrep -f "claude" 2>/dev/null | head -1)
     if [ -n "$pid" ]; then
         local cpu=$(ps -p "$pid" -o %cpu= 2>/dev/null | tr -d ' ' | cut -d. -f1)
@@ -305,16 +268,15 @@ check_status() {
         echo -e "  ${YELLOW}⚠ Claude 进程: 未运行${NC}"
     fi
 
-    # 帧素材统计
     echo ""
-    echo -e "${BOLD}🎞️ 帧素材统计${NC}"
+    echo -e "${BOLD}🎞️ 帧素材状态${NC}"
     for state in idle thinking working waiting; do
         local dir="$PROJECT_DIR/dashboard/frames/$state"
-        if [ -d "$dir" ]; then
-            local count=$(ls "$dir"/*.png 2>/dev/null | wc -l | tr -d ' ')
-            echo -e "  ${state}: ${count} 帧"
+        if [ -f "$dir/frame.txt" ]; then
+            local lines=$(wc -l < "$dir/frame.txt" 2>/dev/null | tr -d ' ')
+            echo -e "  ${state}: frame.txt (${lines} 行) ✓"
         else
-            echo -e "  ${state}: (无目录)"
+            echo -e "  ${state}: （无 frame.txt，使用文字 fallback）"
         fi
     done
 }
@@ -327,34 +289,33 @@ list_all() {
     echo -e "${BOLD}${CYAN}==============================${NC}"
     echo ""
 
-    # 渲染配置
-    echo -e "${BOLD}── 渲染配置 ──${NC}"
-    echo "  CHAFA_SIZE       = $(read_config_val CHAFA_SIZE)"
-    echo "  LEFT_COL_WIDTH   = $(read_config_val LEFT_COL_WIDTH)"
-    echo "  BAR_TOTAL        = $(read_config_val BAR_TOTAL)"
-    echo "  BAR_FILL         = $(read_config_val BAR_FILL)"
-    echo "  BAR_EMPTY        = $(read_config_val BAR_EMPTY)"
+    echo -e "${BOLD}── 帧尺寸配置 ──${NC}"
+    echo "  TEXT_FRAME_W      = $(read_config_val TEXT_FRAME_W)"
+    echo "  TEXT_FRAME_H      = $(read_config_val TEXT_FRAME_H)"
     echo ""
 
-    # 动画配置
-    echo -e "${BOLD}── 动画配置 ──${NC}"
-    for state in idle thinking working waiting; do
-        config=$(read_anim_config "$state")
-        frames=$(parse_anim_field "$config" "frames")
-        speed=$(parse_anim_field "$config" "speed")
-        mode=$(parse_anim_field "$config" "mode")
-        printf "  %-10s  帧数: %s  速度: %ss  模式: %s\n" "${state}:" "${frames:-?}" "${speed:-?}" "${mode:-?}"
-    done
+    echo -e "${BOLD}── 布局配置 ──${NC}"
+    echo "  LAYOUT_LEFT_RATIO = $(read_config_val LAYOUT_LEFT_RATIO)"
+    echo "  LAYOUT_MIN_LEFT   = $(read_config_val LAYOUT_MIN_LEFT)"
+    echo "  LAYOUT_MAX_LEFT   = $(read_config_val LAYOUT_MAX_LEFT)"
+    echo "  LAYOUT_MIN_RIGHT  = $(read_config_val LAYOUT_MIN_RIGHT)"
+    echo "  LAYOUT_MAX_LINES  = $(read_config_val LAYOUT_MAX_LINES)"
+    echo "  LAYOUT_SAFE_PAD   = $(read_config_val LAYOUT_SAFE_PAD)"
+    echo "  WIDGET_ORDER      = \"$(read_config_val WIDGET_ORDER)\""
     echo ""
 
-    # 系统配置
+    echo -e "${BOLD}── 进度条样式 ──${NC}"
+    echo "  BAR_TOTAL         = $(read_config_val BAR_TOTAL)"
+    echo "  BAR_FILL          = \"$(read_config_val BAR_FILL)\""
+    echo "  BAR_EMPTY         = \"$(read_config_val BAR_EMPTY)\""
+    echo ""
+
     echo -e "${BOLD}── 系统配置 ──${NC}"
     echo "  POLL_INTERVAL     = $(read_config_val POLL_INTERVAL)"
     echo "  STATE_SIGNAL_FILE = $(read_config_val STATE_SIGNAL_FILE)"
     echo "  DEFAULT_STATE     = $(read_config_val DEFAULT_STATE)"
     echo ""
 
-    # 状态
     echo -e "${BOLD}── 运行时状态 ──${NC}"
     check_status
 }
@@ -368,15 +329,13 @@ case "${1:-help}" in
     get)
         if [ -z "$2" ]; then
             echo -e "${YELLOW}用法: $0 get <配置项>${NC}"
-            echo "可用配置项: CHAFA_SIZE LEFT_COL_WIDTH BAR_TOTAL BAR_FILL BAR_EMPTY"
-            echo "          POLL_INTERVAL STATE_SIGNAL_FILE DEFAULT_STATE"
-            echo "          ANIM_idle ANIM_thinking ANIM_working ANIM_waiting"
+            echo "可用配置项: TEXT_FRAME_W TEXT_FRAME_H LAYOUT_LEFT_RATIO"
+            echo "          LAYOUT_MIN_LEFT LAYOUT_MAX_LEFT LAYOUT_MIN_RIGHT"
+            echo "          LAYOUT_MAX_LINES LAYOUT_SAFE_PAD WIDGET_ORDER"
+            echo "          BAR_TOTAL BAR_FILL BAR_EMPTY POLL_INTERVAL"
+            echo "          STATE_SIGNAL_FILE DEFAULT_STATE"
         else
-            key="$2"
-            case "$key" in
-                ANIM_*) echo "$(read_anim_config "$(echo "$key" | sed 's/ANIM_//' | tr '[:upper:]' '[:lower:]')")" ;;
-                *) echo "$(read_config_val "$key")" ;;
-            esac
+            read_config_val "$2"
         fi
         ;;
     set)
@@ -390,11 +349,12 @@ case "${1:-help}" in
         if [ -z "$2" ]; then
             echo -e "${YELLOW}用法: $0 preset <预设名>${NC}"
             echo "  可用预设:"
-            echo "    default  - 默认配置"
+            echo "    default  - 默认布局"
             echo "    relaxed  - 慢速/省电模式"
-            echo "    fast     - 快速响应模式"
-            echo "    minimal  - 极简布局"
+            echo "    fast     - 快速检测模式"
+            echo "    minimal  - 极简进度条"
             echo "    wide     - 宽屏布局"
+            echo "    narrow   - 窄栏布局"
         else
             apply_preset "$2"
         fi
@@ -422,15 +382,16 @@ case "${1:-help}" in
         echo "  $(basename "$0") help             显示帮助"
         echo ""
         echo -e "${BOLD}可用预设:${NC}"
-        echo "  default  → 标准模式 (3/4/2/2帧, 正常速度)"
-        echo "  relaxed  → 慢速模式 (省电, 更长间隔)"
-        echo "  fast     → 快速响应 (更流畅的动画)"
-        echo "  minimal  → 极简布局 (更小的猫娘区)"
-        echo "  wide     → 宽屏布局 (更大的猫娘区)"
+        echo "  default  → 标准布局 (62%/60/90, 10段)"
+        echo "  relaxed  → 慢速省电 (更长检测间隔)"
+        echo "  fast     → 快速响应 (更短检测间隔)"
+        echo "  minimal  → 极简进度条 (5段)"
+        echo "  wide     → 宽屏布局 (72%/110, 15段)"
+        echo "  narrow   → 窄栏布局 (50%/40/65)"
         echo ""
         echo -e "${BOLD}示例:${NC}"
-        echo "  $(basename "$0") set ANIM_thinking \"frames:6;speed:0.3;mode:ping-pong\""
-        echo "  $(basename "$0") preset fast"
+        echo "  $(basename "$0") set BAR_TOTAL 15"
+        echo "  $(basename "$0") preset wide"
         echo "  $(basename "$0") validate"
         echo "  $(basename "$0") restart"
         ;;

@@ -19,9 +19,8 @@
 速度单位: 秒/帧
 模式: loop / ping-pong
 
-### 修改渲染
-`/catgirl size <宽x高>` — 修改 chafa 渲染尺寸
-`/catgirl width <数字>` — 修改猫娘区宽度
+### 修改布局
+`/catgirl width <数字>` — 修改猫娘区宽度比例（如 0.72）
 `/catgirl bars <数字>` — 修改进度条段数
 
 ### 切换预设
