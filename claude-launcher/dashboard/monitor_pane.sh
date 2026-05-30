@@ -203,6 +203,31 @@ render_table() {
     for ((i=used_rows; i<pane_h; i++)); do printf '\n'; done
 }
 
+# ── 启动问候 ──────────────────────────────────────────────────────────
+
+greeting() {
+    clear
+    local pane_w pane_h
+    read -r pane_h pane_w <<< "$(stty size 2>/dev/null)"
+    [ -z "$pane_w" ] || [ "$pane_w" -lt 20 ] && pane_w=50
+
+    local R=$((pane_w - 12))
+    [ "$R" -lt 10 ] && R=10
+
+    printf -v left_sep '%*s' 7 ''; left_sep=${left_sep// /─}
+    printf -v right_sep '%*s' $((R+2)) ''; right_sep=${right_sep// /─}
+
+    printf '%s%s%s%s%s\n' '┌' "$left_sep" '┬' "$right_sep" '┐'
+    printf '│ %-5s │ %-*s │\n' '🎀'   "$R" "小索仪表盘 · 已就绪喵~"
+    printf '%s%s%s%s%s\n' '├' "$left_sep" '┼' "$right_sep" '┤'
+    printf '│ %-5s │ %-*s │\n' '⏳'   "$R" "正在启动监控系统..."
+    printf '%s%s%s%s%s\n' '├' "$left_sep" '┼' "$right_sep" '┤'
+    printf '│ %-5s │ %-*s │\n' '🐱'   "$R" "小索会一直陪着 Master~"
+    printf '%s%s%s%s%s\n' '└' "$left_sep" '┴' "$right_sep" '┘'
+
+    sleep 0.8
+}
+
 # ── 主循环 ────────────────────────────────────────────────────────────
 
 cleanup() {
@@ -219,7 +244,7 @@ main_loop() {
     local state="$DEFAULT_STATE"
     local prev_state=""
 
-    sleep 0.5
+    greeting
 
     while true; do
         local new_state
