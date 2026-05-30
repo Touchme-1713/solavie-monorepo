@@ -10,7 +10,8 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 SESSION_NAME="claude-catgirl"
-DASHBOARD_SCRIPT="$SCRIPT_DIR/dashboard/dashboard.sh"
+CATGIRL_SCRIPT="$SCRIPT_DIR/dashboard/catgirl_pane.sh"
+MONITOR_SCRIPT="$SCRIPT_DIR/dashboard/monitor_pane.sh"
 
 # ── 颜色 ──────────────────────────────────────────────────────────────
 RED='\033[0;31m'
@@ -70,24 +71,33 @@ tmux has-session -t "$SESSION_NAME" 2>/dev/null && {
 # ── 确保 frames 目录存在 ─────────────────────────────────────────────
 mkdir -p "$SCRIPT_DIR/dashboard/frames"
 
-# ── 确保 dashboard.sh 可执行 ─────────────────────────────────────────
-chmod +x "$DASHBOARD_SCRIPT" 2>/dev/null || true
+# ── 确保新脚本可执行 ─────────────────────────────────────────────
+chmod +x "$CATGIRL_SCRIPT" "$MONITOR_SCRIPT" 2>/dev/null || true
 
 # ── 创建 tmux 会话 ───────────────────────────────────────────────────
 echo -e "  ${GREEN}✦ 启动 tmux 会话...${NC}"
 
-# 创建后台会话（指定工作目录，使 claude 能读取项目 CLAUDE.md）
+# 创建后台会话
 tmux new-session -d -s "$SESSION_NAME" -n claude -c "$SCRIPT_DIR"
 
-# 垂直分割: 上 = 仪表盘 (15%), 下 = Claude Code (85%)
+# 第1步：垂直分割 — 顶栏(仪表盘15%) / 底栏(Claude Code 85%)
 tmux split-window -v -p 85
 
-# 顶栏发送仪表盘命令
-tmux send-keys -t "$SESSION_NAME:claude.0" "bash '$DASHBOARD_SCRIPT'" Enter
+# 第2步：在顶栏中水平分割 — 左(猫娘38%) / 右(监控62%)
+tmux select-pane -t 0
+tmux split-window -h -p 62
+
+# 现布局（3 个原生 tmux 窗格）:
+#   pane 0 = 左顶 → 🐱 猫娘动画（38%）
+#   pane 2 = 右顶 → 📊 系统监控（62%）
+#   pane 1 = 底   → 💬 Claude Code（全宽85%）
+
+# 发送启动命令
+tmux send-keys -t "$SESSION_NAME:claude.0" "bash '$CATGIRL_SCRIPT'" Enter
+tmux send-keys -t "$SESSION_NAME:claude.2" "bash '$MONITOR_SCRIPT'" Enter
 
 # 底栏等待一下后启动 Claude Code
 sleep 0.8
-# 切换到项目目录再启动，确保 CLAUDE.md 被加载
 tmux send-keys -t "$SESSION_NAME:claude.1" "cd '$SCRIPT_DIR' && claude" Enter
 
 
@@ -95,8 +105,9 @@ tmux send-keys -t "$SESSION_NAME:claude.1" "cd '$SCRIPT_DIR' && claude" Enter
 tmux set-option -t "$SESSION_NAME" status off          # 隐藏 tmux 状态栏（用我们的仪表盘替代）
 tmux set-option -t "$SESSION_NAME" pane-border-status top
 tmux set-option -t "$SESSION_NAME" pane-border-format " #{pane_index} "
-tmux select-pane -t "$SESSION_NAME:claude.1" -T "Claude Code"
-tmux select-pane -t "$SESSION_NAME:claude.0" -T "🐱 小索仪表盘"
+tmux select-pane -t "$SESSION_NAME:claude.0" -T "🐱 猫娘动画"
+tmux select-pane -t "$SESSION_NAME:claude.1" -T "💬 Claude Code"
+tmux select-pane -t "$SESSION_NAME:claude.2" -T "📊 系统监控"
 tmux set-option -t "$SESSION_NAME" mouse on            # 启用鼠标支持：悬停/翻页时滚轮随窗格
 
 # 焦点默认给 Claude 窗格（底栏），触控板双指滑动即可浏览对话历史
@@ -105,16 +116,16 @@ tmux select-pane -t "$SESSION_NAME:claude.1"
 # ── 启动后提醒 ───────────────────────────────────────────────────────
 echo -e "  ${GREEN}✦ 已启动！${NC}"
 echo -e "  ${CYAN}  ┌─────────────────────────────────${NC}"
-echo -e "  ${CYAN}  │ 顶栏: 猫娘动画 + 系统状态${NC}"
-echo -e "  ${CYAN}  │ 底栏: Claude Code${NC}"
+echo -e "  ${CYAN}  │ 🐱 猫娘动画  📊 系统监控${NC}"
+echo -e "  ${CYAN}  │ 💬 Claude Code${NC}"
 echo -e "  ${CYAN}  │${NC}"
 echo -e "  ${CYAN}  │ 退出: 关闭 tmux 窗口即可${NC}"
 echo -e "  ${CYAN}  │ 重启: Ctrl+C 重新运行本脚本${NC}"
 echo -e "  ${CYAN}  │${NC}"
+echo -e "  ${CYAN}  │ 左栏 38% | 右栏 62% | 黄金比例喵~${NC}"
 echo -e "  ${CYAN}  │ 🖱️ 触控板双指滑动 = 浏览 Claude 对话历史${NC}"
 echo -e "  ${CYAN}  │    ↑/↓ 键 = 控制常规滚动${NC}"
-echo -e "  ${CYAN}  │ 提示: 在 dashboard/frames/ 放入像素帧${NC}"
-echo -e "  ${CYAN}  │       PNG 文件即可显示猫娘动画${NC}"
+echo -e "  ${CYAN}  │ 在 frames/ 放入像素帧即可显示动画${NC}"
 echo -e "  ${CYAN}  └─────────────────────────────────${NC}"
 echo ""
 
