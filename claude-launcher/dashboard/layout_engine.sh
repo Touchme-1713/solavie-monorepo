@@ -41,22 +41,22 @@ strip_ansi() {
         -e 's/\x1b[^m]*m//g'
 }
 
-# 计算可见字符串长度
+# 计算可见字符串长度（用 printf 避免 echo 的换行符污染 wc -c 计数）
 visible_len() {
-    echo "$1" | strip_ansi | wc -c | tr -d ' ' | xargs
+    printf '%s' "$1" | strip_ansi | wc -c | tr -d ' ' | xargs
 }
 
 # 右填充到指定宽度（正确处理 ANSI 码）
+# 保证输出精确等于 width 列可见宽度
 pad_right() {
     local str="$1"
     local width="$2"
     local len
     len=$(visible_len "$str")
     if [ "$len" -ge "$width" ]; then
-        echo -e "$str"
+        printf '%s' "$str"
     else
-        local padding=$((width - len))
-        printf "%s%${padding}s" "$str" ""
+        printf '%s%*s' "$str" "$((width - len))" ""
     fi
 }
 
@@ -164,15 +164,14 @@ layout_trunc_str() {
     local str="$1" max_w="$2"
     local vis_len
 
-    vis_len=$(echo "$str" | strip_ansi | wc -c | tr -d ' ')
-
+    vis_len=$(printf '%s' "$str" | strip_ansi | wc -c | tr -d ' ')
     if [ "$vis_len" -le "$max_w" ]; then
-        echo "$str"
+        printf '%s' "$str"
         return
     fi
 
     # 截断到最大宽度（去掉 ANSI 再截）
-    echo "$str" | strip_ansi | cut -c1-"$max_w"
+    printf '%s' "$str" | strip_ansi | cut -c1-"$max_w"
 }
 
 # ── 从管道输入中截取前 N 行 ────────────────────────────────────────────────
