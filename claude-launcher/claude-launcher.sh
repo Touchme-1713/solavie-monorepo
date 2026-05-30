@@ -85,7 +85,7 @@ tmux split-window -v -p 85
 
 # 第2步：在顶栏中水平分割 — 左(猫娘38%) / 右(监控62%)
 tmux select-pane -t 0
-tmux split-window -h -p 62
+tmux split-window -h -p 72
 
 # 对调 pane 1 和 pane 2 的位置，让编号按自然顺序排列
 # (创建时右下新窗格自动编号为 2，但用户希望 0=左上 1=右上 2=下方)

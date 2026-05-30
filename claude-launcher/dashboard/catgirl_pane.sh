@@ -109,16 +109,30 @@ render_frame() {
     local state="$1" frame="$2"
     local png; png=$(printf "%s/%s/%02d.png" "$FRAME_DIR" "$state" "$frame")
 
-    # ── 有 PNG 且 chafa 可用 → chafa 渲染 ──
+    # ── 有 PNG 且 chafa 可用 → 按配置尺寸居中渲染 ──
     if [ -f "$png" ] && command -v chafa &>/dev/null; then
-        local w h
-        read -r h w <<< "$(stty size 2>/dev/null)"
-        [ -z "$w" ] || [ "$w" -lt 10 ] && w=30
-        [ -z "$h" ] || [ "$h" -lt 3 ] && h=17
-
-        # 全窗格清空 + chafa 输出
         clear
-        chafa --symbols=block --size="${w}x${h}" "$png" 2>/dev/null
+        local pane_w pane_h
+        read -r pane_h pane_w <<< "$(stty size 2>/dev/null)"
+        [ -z "$pane_w" ] || [ "$pane_w" -lt 10 ] && pane_w=30
+
+        # 从 CHAFA_SIZE 解析固定渲染尺寸（如 "28x4"）
+        local render_w="${CHAFA_SIZE%%x*}"
+        local render_h="${CHAFA_SIZE##*x}"
+
+        # 顶部留空 + 水平居中
+        local pad_top=$(((pane_h - render_h) / 2))
+        [ "$pad_top" -lt 0 ] && pad_top=0
+        local pad_left=$(((pane_w - render_w) / 2))
+        [ "$pad_left" -lt 0 ] && pad_left=0
+        printf -v pad_str '%*s' "$pad_left" ''
+
+        for ((i=0; i<pad_top; i++)); do echo; done
+        local frame_line
+        frame_line=$(chafa "${CHAFA_OPTS}" "$png" 2>/dev/null)
+        while IFS= read -r line; do
+            echo "${pad_str}${line}"
+        done <<< "$frame_line"
         return
     fi
 
