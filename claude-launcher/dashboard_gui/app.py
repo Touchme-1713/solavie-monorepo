@@ -182,7 +182,7 @@ class CatgirlDashboardApp:
     # ══════════════════════════════════════════════════════════════════════
 
     def _refresh_catgirl(self, state: str) -> None:
-        """加载 PNG 帧或显示文字 fallback"""
+        """加载 PNG 帧，无图时显示📥待传入"""
         path: Path = (
             self.cfg.FRAME_DIR / state / f"{self.anim_frame:02d}.png"
         )
@@ -209,9 +209,16 @@ class CatgirlDashboardApp:
             except Exception:
                 pass
 
-        # 文字 fallback
-        fallback = self.cfg.TEXT_FALLBACK.get(
-            state, self.cfg.TEXT_FALLBACK["idle"]
+        # 文字 fallback（显示运行状态，确认 GUI 已启动）
+        status = self.cfg.STATUS_TEXT.get(state, "")
+        fallback = (
+            "🐱 小索仪表盘\n"
+            "─────────────\n"
+            f" {status}\n"
+            "\n"
+            "📥 将像素帧 PNG\n"
+            "   放入 frames/ 目录\n"
+            "   即可显示动画"
         )
         self.catgirl_label.configure(image="", text=fallback)
 
