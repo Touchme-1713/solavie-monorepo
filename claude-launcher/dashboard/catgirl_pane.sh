@@ -66,7 +66,7 @@ render_frame() {
     local state="$1"
     local txt; txt="$FRAME_DIR/$state/frame.txt"
 
-    # ── 有文本帧 → 居中显示 Master 手绘像素画 ──
+    # ── 有文本帧 → 在窗格中适配显示 Master 手绘像素画 ──
     if [ -f "$txt" ]; then
         clear
         local pane_h pane_w
@@ -74,16 +74,21 @@ render_frame() {
         [ -z "$pane_h" ] || [ "$pane_h" -lt 5 ] && pane_h=24
         [ -z "$pane_w" ] || [ "$pane_w" -lt 10 ] && pane_w=80
 
-        local text_lines
-        text_lines=$(wc -l < "$txt" 2>/dev/null | tr -d ' ')
-        [ -z "$text_lines" ] || [ "$text_lines" -eq 0 ] && text_lines=40
+        local total_lines
+        total_lines=$(wc -l < "$txt" 2>/dev/null | tr -d ' ')
+        [ -z "$total_lines" ] || [ "$total_lines" -eq 0 ] && total_lines=40
 
-        # 垂直居中
-        local pad_top=$(((pane_h - text_lines) / 2))
-        [ "$pad_top" -lt 0 ] && pad_top=0
-
-        for ((i=0; i<pad_top; i++)); do echo; done
-        cat "$txt"
+        if [ "$total_lines" -le "$pane_h" ]; then
+            # 帧完全放得下 → 垂直居中
+            local pad_top=$(((pane_h - total_lines) / 2))
+            [ "$pad_top" -lt 0 ] && pad_top=0
+            for ((i=0; i<pad_top; i++)); do echo; done
+            cat "$txt"
+        else
+            # 帧比窗格高 → 居中裁剪，只显示中间部分（避免溢出变形）
+            local offset=$(((total_lines - pane_h) / 2))
+            tail -n "+$((offset + 1))" "$txt" | head -n "$pane_h"
+        fi
         return
     fi
 
