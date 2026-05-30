@@ -83,17 +83,16 @@ tmux new-session -d -s "$SESSION_NAME" -n claude -c "$SCRIPT_DIR"
 # 第1步：垂直分割 — 顶栏(仪表盘15%) / 底栏(Claude Code 85%)
 tmux split-window -v -p 85
 
-# 第2步：在顶栏中水平分割 — 左(猫娘38%) / 右(监控62%)
+# 第2步：在顶栏中水平分割 — 左(猫娘28%) / 右(监控72%)
 tmux select-pane -t 0
 tmux split-window -h -p 72
 
 # 对调 pane 1 和 pane 2 的位置，让编号按自然顺序排列
-# (创建时右下新窗格自动编号为 2，但用户希望 0=左上 1=右上 2=下方)
 tmux swap-pane -d -s 1 -t 2
 
 # 现布局（3 个原生 tmux 窗格）:
-#   pane 0 = 左顶 → 🐱 猫娘动画（38%）
-#   pane 1 = 右顶 → 📊 系统监控（62%）
+#   pane 0 = 左顶 → 🐱 猫娘动画（28%）
+#   pane 1 = 右顶 → 📊 系统监控（72%）
 #   pane 2 = 底   → 💬 Claude Code（全宽85%）
 
 # 发送启动命令
@@ -103,7 +102,6 @@ tmux send-keys -t "$SESSION_NAME:claude.1" "bash '$MONITOR_SCRIPT'" Enter
 # 底栏等待一下后启动 Claude Code
 sleep 0.8
 tmux send-keys -t "$SESSION_NAME:claude.2" "cd '$SCRIPT_DIR' && claude" Enter
-
 
 # ── tmux 窗口美化与交互配置 ───────────────────────────────────────────
 tmux set-option -t "$SESSION_NAME" status off          # 隐藏 tmux 状态栏（用我们的仪表盘替代）
@@ -126,9 +124,7 @@ echo -e "  ${CYAN}  │${NC}"
 echo -e "  ${CYAN}  │ 退出: 关闭 tmux 窗口即可${NC}"
 echo -e "  ${CYAN}  │ 重启: Ctrl+C 重新运行本脚本${NC}"
 echo -e "  ${CYAN}  │${NC}"
-echo -e "  ${CYAN}  │ 左栏 38% | 右栏 62% | 黄金比例喵~${NC}"
 echo -e "  ${CYAN}  │ 🖱️ 触控板双指滑动 = 浏览 Claude 对话历史${NC}"
-echo -e "  ${CYAN}  │    ↑/↓ 键 = 控制常规滚动${NC}"
 echo -e "  ${CYAN}  │ 在 frames/ 放入像素帧即可显示动画${NC}"
 echo -e "  ${CYAN}  └─────────────────────────────────${NC}"
 echo ""
