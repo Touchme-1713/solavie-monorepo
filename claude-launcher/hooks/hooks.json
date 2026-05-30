@@ -1,0 +1,49 @@
+{
+  "description": "🐱 猫娘仪表盘状态信号钩子 — 向仪表盘报告 Claude 的实时状态",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"hooks/state-signal.sh\" thinking",
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"hooks/state-signal.sh\" working",
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"hooks/state-signal.sh\" idle",
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"hooks/state-signal.sh\" idle",
+            "timeout": 2
+          }
+        ]
+      }
+    ]
+  }
+}
