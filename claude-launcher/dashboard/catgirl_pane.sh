@@ -78,20 +78,16 @@ render_frame() {
         total_lines=$(wc -l < "$txt" 2>/dev/null | tr -d ' ')
         [ -z "$total_lines" ] || [ "$total_lines" -eq 0 ] && total_lines=40
 
-        # ── 水平裁剪：如果窗格宽度 < 帧宽（80），裁剪行尾防换行拉花 ──
-        local trim_cmd="cat"
-        [ "$pane_w" -lt 80 ] && trim_cmd="cut -c1-${pane_w}"
-
         if [ "$total_lines" -le "$pane_h" ]; then
             # 帧完全放得下 → 垂直居中
             local pad_top=$(((pane_h - total_lines) / 2))
             [ "$pad_top" -lt 0 ] && pad_top=0
             for ((i=0; i<pad_top; i++)); do echo; done
-            cat "$txt" | $trim_cmd
+            cat "$txt"
         else
             # 帧比窗格高 → 居中裁剪，只显示中间部分（避免溢出变形）
             local offset=$(((total_lines - pane_h) / 2))
-            tail -n "+$((offset + 1))" "$txt" | head -n "$pane_h" | $trim_cmd
+            tail -n "+$((offset + 1))" "$txt" | head -n "$pane_h"
         fi
         return
     fi
