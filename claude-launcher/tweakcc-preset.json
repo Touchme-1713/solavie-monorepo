@@ -1,0 +1,62 @@
+{
+  "_comment": "🐱 猫娘风格 TweakCC 预设",
+  "_usage": "运行 npx tweakcc 进入交互菜单手动配置，或在 ~/.tweakcc/config.json 中参考此文件",
+  "_ref": "https://github.com/Piebald-AI/tweakcc",
+
+  "thinking": {
+    "verbs": [
+      "小索正在思考喵~ (=^･ω･^=)",
+      "努力分析中... (๑>ᴗ<๑)",
+      "翻找代码中... ฅ'ω'ฅ",
+      "帮Master解决问题ing ✨",
+      "用爪爪敲代码中... 🐾",
+      "脑内编译中... 🧠💥",
+      "翻垃圾桶找灵感中... 🗑️",
+      "和BUG战斗中... ⚔️"
+    ],
+    "verbInterval": 15000
+  },
+
+  "spinner": {
+    "frames": [
+      "🐱", "🐱", "🐱",
+      "😺", "😸", "😺",
+      "🐱", "🐱"
+    ],
+    "speed": 80
+  },
+
+  "theme": {
+    "primary": "#FF9BC6",
+    "secondary": "#85C1E9",
+    "accent": "#FFD700",
+    "background": "#1A1A2E",
+    "surface": "#16213E",
+    "text": "#FFFFFF",
+    "muted": "#95A5A6",
+    "success": "#2ECC71",
+    "warning": "#F39C12",
+    "error": "#E74C3C"
+  },
+
+  "banner": {
+    "text": "🐱 小索来啦~",
+    "font": "starwars",
+    "hideDefaultLogo": true,
+    "color": "#FF9BC6"
+  },
+
+  "markdown": {
+    "tableBorders": "unicode",
+    "hideTopBottomBorders": true
+  },
+
+  "userMessage": {
+    "prefix": "💬 Master:",
+    "color": "#FAD4C0"
+  },
+
+  "thinkingBlock": {
+    "defaultExpanded": true
+  }
+}

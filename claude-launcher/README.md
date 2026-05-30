@@ -1,0 +1,168 @@
+# 🐱 Claude Catgirl Dashboard
+
+> 在 Claude Code 顶部显示猫娘像素动画 + 系统状态监控的可视化仪表盘
+
+```
+┌──────────────────────────────────────────────────────────┐
+│  /\_/\          │  CPU ████████░░ 68%                   │
+│ (｡´∀｀)         │  MEM █████░░░░ 42%                   │
+│ (  )つ~   🔔    │  🤔 思考中...                        │
+│  U U            │  🌿 main  🕐 14:32:07                  │
+├──────────────────────────────────────────────────────────┤
+│                    Claude Code                           │
+│                                                          │
+│  $ 请输入你的问题...                                      │
+└──────────────────────────────────────────────────────────┘
+```
+
+## ✨ 功能
+
+- **🐱 猫娘像素动画** — 顶栏左侧实时显示猫娘动画
+  - 根据 Claude 状态自动切换：思考/工作/待机/等待
+  - 支持 PNG 像素帧序列 + chafa 彩色 ANSI 渲染
+  - 无帧素材时显示文字 fallback
+- **📊 系统状态监控** — 顶栏右侧显示实时数据
+  - CPU / 内存使用率（视觉进度条）
+  - Claude 当前状态（思考/工作/待机/等待）
+  - Git 分支 + 实时时钟
+- **🎤 思考词定制** — 配合 TweakCC 可自定义思考动词和动画
+
+## 📋 依赖
+
+| 工具 | 必需 | 安装命令 | 用途 |
+|:----:|:----:|---------|------|
+| **tmux** | ✅ 必需 | `brew install tmux` | 分屏容器 |
+| **chafa** | ⚠️ 推荐 | `brew install chafa` | PNG 像素画 → ANSI 渲染 |
+| **jq** | 可选 | `brew install jq` | 状态检测（更准确） |
+| **TweakCC** | 可选 | `npx tweakcc` | 自定义思考词/主题 |
+
+## 🚀 快速开始
+
+### 1. 安装依赖
+
+```bash
+brew install tmux chafa jq
+```
+
+### 2. 启动
+
+```bash
+cd /Users/clstmleng/Projects/claude-launcher
+chmod +x claude-launcher.sh dashboard/dashboard.sh hooks/state-signal.sh
+./claude-launcher.sh
+```
+
+### 3. 放置像素动画帧（可选，不放置有文字 fallback）
+
+按 `/Users/clstmleng/Projects/pixel-animation-format.md` 的规范准备素材：
+
+```
+dashboard/frames/
+├── idle/
+│   ├── 01.png
+│   ├── 02.png
+│   └── 03.png
+├── thinking/          ← 主重点准备
+│   ├── 01.png
+│   ├── 02.png
+│   ├── 03.png
+│   └── 04.png
+├── working/
+│   ├── 01.png
+│   └── 02.png
+└── waiting/
+    ├── 01.png
+    └── 02.png
+```
+
+> 每帧推荐 60×30px，PNG 透明背景，所有帧同尺寸
+
+### 4. 自定义思考词（可选）
+
+```bash
+npx tweakcc
+```
+
+在交互菜单中设置：
+- **Thinking Verbs** → 自定义思考动词（如 "小索正在思考喵~"）
+- **Spinner** → 选择或自定义旋转动画
+- **Theme** → HSL/RGB 调色器选择颜色主题
+
+配置保存后，每次升级 Claude 只需运行：
+```bash
+npx tweakcc --apply
+```
+
+### 5. 安装状态钩子（可选，让动画更精准）
+
+将 `hooks/hooks.json` 注册到 Claude Code 项目配置中：
+
+将 `/Users/clstmleng/Projects/claude-launcher/hooks/hooks.json` 的内容合并到项目或用户级 hooks 配置中。
+
+## ⚙️ 自定义配置
+
+编辑 `dashboard/config.sh`：
+
+| 配置项 | 默认值 | 说明 |
+|--------|--------|------|
+| `ANIM_CONFIG[idle]` | 3帧, 2s, ping-pong | 待机动画参数 |
+| `ANIM_CONFIG[thinking]` | 4帧, 0.5s, ping-pong | 思考动画参数（重点调这个） |
+| `ANIM_CONFIG[working]` | 2帧, 0.2s, loop | 工作动画参数 |
+| `ANIM_CONFIG[waiting]` | 2帧, 0.8s, ping-pong | 等待动画参数 |
+| `LEFT_COL_WIDTH` | 32 | 猫娘动画区宽度（字符数） |
+| `BAR_TOTAL` | 10 | 进度条总段数 |
+| `STATE_SIGNAL_FILE` | /tmp/claude-catgirl-state | 状态信号文件路径 |
+
+## ⌨️ 快捷键
+
+| 按键 | 功能 |
+|:----:|------|
+| `Ctrl+B` `[` | tmux 进入滚动模式（查看历史输出） |
+| `Ctrl+B` `q` | 显示窗格编号 |
+| `Ctrl+B` `x` | 关闭当前窗格 |
+| `Ctrl+C` (在仪表盘窗格) | 重启仪表盘（自动） |
+| `Ctrl+D` / `exit` | 退出 Claude Code |
+
+## 📂 项目结构
+
+```
+claude-launcher/
+├── claude-launcher.sh      # 🚀 入口脚本
+├── dashboard/
+│   ├── config.sh           # ⚙️ 全局配置
+│   ├── dashboard.sh        # 🖥️ 渲染引擎
+│   └── frames/             # 🎞️ 像素帧素材（由你提供）
+│       └── .gitkeep
+├── hooks/
+│   ├── hooks.json          # 🪝 钩子配置
+│   └── state-signal.sh     # 📡 状态信号
+├── tweakcc-preset.json     # 🎨 TweakCC 预设
+└── README.md               # 📖 说明文档
+```
+
+## 🗑️ 卸载
+
+```bash
+# 关闭 tmux 会话
+tmux kill-session -t claude-catgirl
+
+# 移除项目
+rm -rf /Users/clstmleng/Projects/claude-launcher
+
+# 清理信号文件
+rm -f /tmp/claude-catgirl-state
+```
+
+## 🎯 提示
+
+- **先不放像素帧也能用** — 没帧时显示文本猫咪，效果也不错
+- **性能** — 仪表盘只占 ~0.5% CPU，几乎无感知
+- **状态检测不灵敏？** — 装好 `hooks/hooks.json` 钩子即可精确感知状态
+- **配合 TweakCC** 使用效果更佳，可以自定义思考动词为猫娘口吻
+
+---
+
+<p align="center">
+  🐱 Made with ❤️ by 小索<br>
+  (=^･ω･^=)
+</p>
