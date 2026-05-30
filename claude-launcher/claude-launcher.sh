@@ -87,18 +87,22 @@ tmux split-window -v -p 85
 tmux select-pane -t 0
 tmux split-window -h -p 62
 
+# 对调 pane 1 和 pane 2 的位置，让编号按自然顺序排列
+# (创建时右下新窗格自动编号为 2，但用户希望 0=左上 1=右上 2=下方)
+tmux swap-pane -d -s 1 -t 2
+
 # 现布局（3 个原生 tmux 窗格）:
 #   pane 0 = 左顶 → 🐱 猫娘动画（38%）
-#   pane 2 = 右顶 → 📊 系统监控（62%）
-#   pane 1 = 底   → 💬 Claude Code（全宽85%）
+#   pane 1 = 右顶 → 📊 系统监控（62%）
+#   pane 2 = 底   → 💬 Claude Code（全宽85%）
 
 # 发送启动命令
 tmux send-keys -t "$SESSION_NAME:claude.0" "bash '$CATGIRL_SCRIPT'" Enter
-tmux send-keys -t "$SESSION_NAME:claude.2" "bash '$MONITOR_SCRIPT'" Enter
+tmux send-keys -t "$SESSION_NAME:claude.1" "bash '$MONITOR_SCRIPT'" Enter
 
 # 底栏等待一下后启动 Claude Code
 sleep 0.8
-tmux send-keys -t "$SESSION_NAME:claude.1" "cd '$SCRIPT_DIR' && claude" Enter
+tmux send-keys -t "$SESSION_NAME:claude.2" "cd '$SCRIPT_DIR' && claude" Enter
 
 
 # ── tmux 窗口美化与交互配置 ───────────────────────────────────────────
@@ -106,12 +110,12 @@ tmux set-option -t "$SESSION_NAME" status off          # 隐藏 tmux 状态栏�
 tmux set-option -t "$SESSION_NAME" pane-border-status top
 tmux set-option -t "$SESSION_NAME" pane-border-format " #{pane_index} "
 tmux select-pane -t "$SESSION_NAME:claude.0" -T "🐱 猫娘动画"
-tmux select-pane -t "$SESSION_NAME:claude.1" -T "💬 Claude Code"
-tmux select-pane -t "$SESSION_NAME:claude.2" -T "📊 系统监控"
+tmux select-pane -t "$SESSION_NAME:claude.1" -T "📊 系统监控"
+tmux select-pane -t "$SESSION_NAME:claude.2" -T "💬 Claude Code"
 tmux set-option -t "$SESSION_NAME" mouse on            # 启用鼠标支持：悬停/翻页时滚轮随窗格
 
 # 焦点默认给 Claude 窗格（底栏），触控板双指滑动即可浏览对话历史
-tmux select-pane -t "$SESSION_NAME:claude.1"
+tmux select-pane -t "$SESSION_NAME:claude.2"
 
 # ── 启动后提醒 ───────────────────────────────────────────────────────
 echo -e "  ${GREEN}✦ 已启动！${NC}"
