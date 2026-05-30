@@ -68,15 +68,15 @@ read -r term_h term_w <<< "$(stty size 2>/dev/null)"
 term_w=${term_w:-120}
 term_h=${term_h:-40}
 
-# 竖直分割：顶栏高度 = 文本帧高度，底栏(Claude Code)至少保留
-MIN_BOTTOM=12
-top_rows=$frame_h
-max_top=$((term_h - MIN_BOTTOM))
-[ "$top_rows" -gt "$max_top" ] && top_rows=$max_top
-[ "$top_rows" -gt "$term_h" ] && top_rows=$term_h
-
-bot_rows=$((term_h - top_rows))
-bot_pct=$((bot_rows * 100 / term_h))
+# 竖直分割：底栏(Claude Code)占窗口约 2/3（66%）
+# 顶栏（猫娘像素帧 + 监控）自适应剩余 ~1/3
+# 猫娘窗格会自动适配实际高度，无需硬绑 TEXT_FRAME_H
+BOTTOM_RATIO=66
+bot_pct=$BOTTOM_RATIO
+bot_rows=$((term_h * bot_pct / 100))
+top_rows=$((term_h - bot_rows))
+# 防止顶栏被挤没（超小终端兜底）
+[ "$top_rows" -lt 6 ] && top_rows=6 && bot_rows=$((term_h - 6)) && bot_pct=$((bot_rows * 100 / term_h))
 
 # 水平分割（顶栏内部）：pane0 宽 = 文本帧宽，pane1 自适应填满
 p0_cols=$frame_w
@@ -84,13 +84,13 @@ p0_cols=$frame_w
 right_cols=$((term_w - p0_cols))
 right_pct=$((right_cols * 100 / term_w))
 
-echo -e "  ${GREEN}  ○ ${p0_cols}×${top_rows} (pane0 文本帧尺寸, pane2 ${bot_rows}行)${NC}"
+echo -e "  ${GREEN}  ○ 顶栏 ${top_rows}行 × pane0 ${p0_cols}列 | 底栏 ${bot_rows}行 (66%)${NC}"
 
 # 创建后台会话
 tmux new-session -d -s "$SESSION_NAME" -n claude -c "$SCRIPT_DIR"
 
-# 第1步：竖直分割 — 顶栏(pane0+pane1 仪表盘) / 底栏(pane2 Claude Code)
-#   顶栏高度 = 文本帧高度（适应 Master 手绘像素帧）
+# 第1步：竖直分割 — 顶栏(pane0+pane1 仪表盘 ~1/3) / 底栏(pane2 Claude Code ~2/3)
+#   底栏固定 66%，顶栏自适应 34%（猫娘像素帧自动适配高度）
 tmux split-window -v -p $bot_pct
 
 # 第2步：顶栏水平分割 — 左(pane0 文本帧) / 右(pane1 自适应填满)
@@ -100,10 +100,10 @@ tmux split-window -h -p $right_pct
 # 对调 pane 1 和 pane 2 的位置，让编号按自然顺序排列
 tmux swap-pane -d -s 1 -t 2
 
-# 布局（3 个原生 tmux 窗格）:
+# 布局（3 个原生 tmux 窗格，~1:2 上下比）:
 #   pane 0 = 顶左 → 🐱 猫娘像素帧（${p0_cols}ch × ${top_rows}行）
 #   pane 1 = 顶右 → 📊 系统监控（自适应填满）
-#   pane 2 = 底   → 💬 Claude Code（全宽 ${bot_rows} 行）
+#   pane 2 = 底   → 💬 Claude Code（全宽 ${bot_rows} 行 ≈ 66%）
 
 # 发送启动命令
 tmux send-keys -t "$SESSION_NAME:claude.0" "bash '$CATGIRL_SCRIPT'" Enter
