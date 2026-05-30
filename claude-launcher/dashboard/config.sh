@@ -16,7 +16,7 @@ FRAME_DIR="$PROJECT_ROOT/dashboard/frames"
 declare -A ANIM_CONFIG
 ANIM_CONFIG[idle]="frames:3;speed:2.0;mode:ping-pong"       # 待机：悠哉晃
 ANIM_CONFIG[thinking]="frames:4;speed:0.5;mode:ping-pong"    # 思考：快速动
-ANIM_CONFIG[working]="frames:2;speed:0.2;mode:loop"          # 工作：手速全开
+ANIM_CONFIG[working]="frames:2;speed:0.5;mode:loop"          # 工作：正常的节奏
 ANIM_CONFIG[waiting]="frames:2;speed:0.8;mode:ping-pong"     # 等待：慢悠悠
 
 # ── Chafa 渲染参数（PNG → ANSI 字符画）───────────────────────────────

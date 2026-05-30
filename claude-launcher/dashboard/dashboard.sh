@@ -309,8 +309,9 @@ render_dashboard() {
     read -r left_w right_w <<< "$(layout_calc_zones "$term_w")"
     space=$(layout_check_space "$term_h" 4)
 
-    # ── 2. 移动光标到左上角（不清屏，防闪烁） ──
-    tput cup 0 0 2>/dev/null || printf "\033[H"
+    # ── 2. 构建统一输出缓冲区（一次性输出，消除逐行渲染的闪烁） ──
+    local buffer
+    buffer=$'\033[H'
 
     # ── 3. 空间严重不足 → 单行压缩模式 ──
     if [ "$space" = "critical" ]; then
@@ -320,77 +321,67 @@ render_dashboard() {
         branch=$(get_git_branch)
         cpu=$(get_cpu_usage)
         mem=$(get_mem_usage)
-        layout_render_compact "$emoji" "$stxt" "$branch" "$cpu" "$mem"
-        # 清空剩余行
-        for ((i=1; i<=term_h; i++)); do
-            echo -e "\033[K"
-            [ "$i" -lt "$term_h" ] && echo
+        buffer+=$(layout_render_compact "$emoji" "$stxt" "$branch" "$cpu" "$mem")
+        buffer+=$'\033[K'
+        for ((i=1; i<term_h; i++)); do
+            buffer+=$'\n\033[K'
         done
-        return
-    fi
 
     # ── 4. 空间偏紧 → 精简双栏模式 ──
-    if [ "$space" = "tight" ]; then
+    elif [ "$space" = "tight" ]; then
         local cpu mem branch catgirl stats
         cpu=$(get_cpu_usage)
         mem=$(get_mem_usage)
         branch=$(get_git_branch)
         catgirl=$(render_frame "$state" "$frame_num")
         stats=$(build_stats_lines "$cpu" "$mem" "$state" "$branch")
-        layout_render_tight "$catgirl" "$stats" "$left_w" "$right_w" 2
-        # 清空剩余行
-        for ((i=2; i<=term_h; i++)); do
-            echo -e "\033[K"
-            [ "$i" -lt "$term_h" ] && echo
+        buffer+=$(layout_render_tight "$catgirl" "$stats" "$left_w" "$right_w" 2)
+        buffer+=$'\033[K'
+        for ((i=2; i<term_h; i++)); do
+            buffer+=$'\n\033[K'
         done
-        return
-    fi
 
     # ── 5. 空间充足 → 完整双栏模式 ──
-    local cpu mem branch catgirl stats catgirl_lines stats_lines
-    cpu=$(get_cpu_usage)
-    mem=$(get_mem_usage)
-    branch=$(get_git_branch)
+    else
+        local cpu mem branch catgirl stats catgirl_lines stats_lines
+        cpu=$(get_cpu_usage)
+        mem=$(get_mem_usage)
+        branch=$(get_git_branch)
 
-    catgirl=$(render_frame "$state" "$frame_num")
-    stats=$(build_stats_lines "$cpu" "$mem" "$state" "$branch")
+        catgirl=$(render_frame "$state" "$frame_num")
+        stats=$(build_stats_lines "$cpu" "$mem" "$state" "$branch")
 
-    # 分行（同时截断到可用行数）
-    catgirl_lines=()
-    while IFS= read -r line; do catgirl_lines+=("$line"); done \
-        <<< "$(echo "$catgirl" | layout_clip_lines "$term_h")"
-    stats_lines=()
-    while IFS= read -r line; do stats_lines+=("$line"); done \
-        <<< "$(echo "$stats" | layout_clip_lines "$term_h")"
+        # 分行（同时截断到可用行数）
+        catgirl_lines=()
+        while IFS= read -r line; do catgirl_lines+=("$line"); done \
+            <<< "$(echo "$catgirl" | layout_clip_lines "$term_h")"
+        stats_lines=()
+        while IFS= read -r line; do stats_lines+=("$line"); done \
+            <<< "$(echo "$stats" | layout_clip_lines "$term_h")"
 
-    local max=${#catgirl_lines[@]}
-    [ "${#stats_lines[@]}" -gt "$max" ] && max="${#stats_lines[@]}"
+        local max=${#catgirl_lines[@]}
+        [ "${#stats_lines[@]}" -gt "$max" ] && max="${#stats_lines[@]}"
 
-    # ── 合并左右显示，各栏按比例宽度渲染 ──
-    for ((i=0; i<max; i++)); do
-        local left="${catgirl_lines[$i]:-}"
-        local right="${stats_lines[$i]:-}"
+        # ── 输出固定 term_h 行，每行先清尾再写内容 ──
+        for ((i=0; i<term_h; i++)); do
+            if [ "$i" -lt "$max" ]; then
+                local left="${catgirl_lines[$i]:-}"
+                local right="${stats_lines[$i]:-}"
+                left=$(layout_trunc_str "$left" "$left_w")
+                right=$(layout_trunc_str "$right" "$right_w")
+                local padded
+                padded=$(pad_right "$left" "$left_w")
+                buffer+="${padded} │ ${right}"
+            fi
+            buffer+=$'\033[K'
+            if [ $((i + 1)) -lt "$term_h" ]; then
+                buffer+=$'\n'
+            fi
+        done
+    fi
 
-        # 截断超长内容（防止溢出）
-        left=$(layout_trunc_str "$left" "$left_w")
-        right=$(layout_trunc_str "$right" "$right_w")
-
-        local padded
-        padded=$(pad_right "$left" "$left_w")
-        # \033[K = 清除行尾残留字符
-        echo -ne "${padded} │ ${right}\033[K"
-        if [ $((i + 1)) -lt "$max" ]; then
-            echo
-        fi
-    done
-
-    # ── 6. 清除下方多余行（根据窗格高度动态计算，防止残留） ──
-    local clear_start=$max
-    [ "$clear_start" -lt 1 ] && clear_start=1
-    for ((i=clear_start; i<=term_h; i++)); do
-        echo -e "\033[K"
-        [ "$i" -lt "$term_h" ] && echo
-    done
+    # ── 6. 一次性输出到终端（tmux 整帧更新，无中间态闪烁） ──
+    echo -ne "$buffer"
 }
 
 # ── 主循环 ───────────────────────────────────────────────────────────
@@ -399,7 +390,10 @@ main_loop() {
     local state="$DEFAULT_STATE"
     local frame_num=1
     local direction="forward"
-    local consecutive_idle=0
+
+    # 渲染缓存（内容无变化时跳过重绘，减少 tmux 刷新抖动）
+    local prev_state=""
+    local prev_frame=0
 
     # 首次渲染前短暂等待，确保 tmux 已就绪
     sleep 0.5
@@ -414,11 +408,14 @@ main_loop() {
             state="$new_state"
             frame_num=1
             direction="forward"
-            consecutive_idle=0
         fi
 
-        # 渲染当前帧
-        render_dashboard "$state" "$frame_num"
+        # 内容有变化时才重绘（状态变/帧动）
+        if [ "$state" != "$prev_state" ] || [ "$frame_num" -ne "$prev_frame" ]; then
+            render_dashboard "$state" "$frame_num"
+            prev_state="$state"
+            prev_frame="$frame_num"
+        fi
 
         # 计算下一帧
         local result
