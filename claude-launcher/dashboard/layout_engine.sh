@@ -216,36 +216,3 @@ layout_render_compact() {
     local emoji="$1" state_text="$2" branch="$3" cpu="$4" mem="$5"
     echo "${emoji} ${state_text}  CPU:${cpu}% MEM:${mem}%  🌿${branch}"
 }
-
-# ── 渲染精简行（当空间偏紧时使用） ──────────────────────────────────────────
-# 左栏显示两行精简 catgirl，右栏显示两行精简 stats
-# 参数: $1 = catgirl 渲染文本（多行）, $2 = stats 文本（多行）
-#       $3 = 左栏宽度, $4 = 右栏宽度, $5 = 最大展示行数
-layout_render_tight() {
-    local catgirl="$1" stats="$2" left_w="$3" right_w="$4" max_lines="$5"
-    local catgirl_lines stats_lines i
-
-    # 分行并裁剪
-    catgirl_lines=()
-    while IFS= read -r line; do
-        catgirl_lines+=("$line")
-    done <<< "$(echo "$catgirl" | head -n "$max_lines")"
-
-    stats_lines=()
-    while IFS= read -r line; do
-        stats_lines+=("$line")
-    done <<< "$(echo "$stats" | head -n "$max_lines")"
-
-    local max=${#catgirl_lines[@]}
-    [ "${#stats_lines[@]}" -gt "$max" ] && max="${#stats_lines[@]}"
-
-    for ((i=0; i<max; i++)); do
-        local left="${catgirl_lines[$i]:-}"
-        local right="${stats_lines[$i]:-}"
-        local padded sep_str
-        padded=$(pad_right "$left" "$left_w")
-        sep_str=$(layout_sep_str "$i")
-        echo -ne "${padded}${sep_str}${right}"
-        [ $((i + 1)) -lt "$max" ] && echo
-    done
-}

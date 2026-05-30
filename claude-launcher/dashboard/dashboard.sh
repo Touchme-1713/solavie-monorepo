@@ -15,8 +15,7 @@ source "$SCRIPT_DIR/layout_engine.sh"
 mkdir -p "$FRAME_DIR"
 
 # ── 布局常量 ──────────────────────────────────────────────────────────────
-PANEL_HEIGHT=17                                             # 顶栏固定 17 行
-PYTHON_RENDERER="$PROJECT_ROOT/dashboard_gui/catgirl_render.py"  # 猫娘渲染器
+PANEL_HEIGHT=17                                             # 期望的顶栏行数
 
 # ── 终端设置 ──────────────────────────────────────────────────────────
 export TERM="${TERM:-xterm-256color}"
@@ -223,58 +222,6 @@ next_frame_num() {
     esac
 }
 
-# 渲染单帧像素画
-# 如果 PNG 帧存在则用 chafa 转换，否则输出文字 fallback
-render_frame() {
-    local state="$1"
-    local frame_num="$2"
-    local frame_file="$FRAME_DIR/$state/$(printf "%02d" "$frame_num").png"
-
-    if [ -f "$frame_file" ] && command -v chafa &>/dev/null; then
-        # 用 chafa 转为 ANSI 彩色字符画
-        chafa $CHAFA_OPTS "$frame_file" 2>/dev/null && return
-    fi
-
-    # chafa 失败 → 尝试旧版 chafa 语法
-    if [ -f "$frame_file" ] && command -v chafa &>/dev/null; then
-        chafa -s "$CHAFA_SIZE" "$frame_file" 2>/dev/null && return
-    fi
-
-    # 最后手段：输出文字 fallback
-    text_fallback "$state"
-}
-
-# 文字 fallback（当没有 PNG 帧时显示）
-text_fallback() {
-    local state="$1"
-    case "$state" in
-        idle)
-            echo '    /\_/\  '
-            echo '   ( ｡-｡)  '
-            echo '   (  )つ  '
-            echo '    U U   '
-            ;;
-        thinking)
-            echo '    /\_/\  '
-            echo '   (｡´∀｀)  '
-            echo '   (  )つ~ '
-            echo '    U U🔔 '
-            ;;
-        working)
-            echo '    /\_/\  '
-            echo '   (｡･ω･｡)ﾉ'
-            echo '   (  )つ🎹'
-            echo '    U U   '
-            ;;
-        waiting)
-            echo '    /\_/\  '
-            echo '   (｡´?｀)  '
-            echo '   (  )つ  '
-            echo '   ＵＵ❓ '
-            ;;
-    esac
-}
-
 # ── 系统状态文本 ─────────────────────────────────────────────────────
 
 render_widget_cpu() {
@@ -351,29 +298,7 @@ render_dashboard() {
             buffer+=$'\n\033[K'
         done
 
-    # ── 4. 空间偏紧 → 精简双栏模式 ──
-    elif [ "$space" = "tight" ]; then
-        local cpu mem branch catgirl stats
-        cpu=$(get_cpu_usage)
-        mem=$(get_mem_usage)
-        branch=$(get_git_branch)
-        catgirl=$(python3 "$PYTHON_RENDERER" \
-            --state "$state" --frame "$frame_num" --width "$left_w" 2>/dev/null)
-        if [ $? -ne 0 ] || [ -z "$catgirl" ]; then
-            catgirl=$(render_frame "$state" "$frame_num")
-        fi
-        stats=$(build_stats_lines "$cpu" "$mem" "$state" "$branch")
-        buffer+=$(layout_render_tight "$catgirl" "$stats" "$left_w" "$right_w" 2)
-        buffer+=$'\033[K'
-        for ((i=2; i<term_h; i++)); do
-            local sep_str
-            sep_str=$(layout_sep_str "$i")
-            buffer+=$'\n'
-            buffer+="$(printf '%*s' "$left_w" '')${sep_str}"
-            buffer+=$'\033[K'
-        done
-
-    # ── 5. 空间充足 → 完整双栏模式（左边留空，右侧显示监控） ──
+    # ── 4. 空间充足/偏紧 → 左侧留空 + 右侧监控 ──
     else
         local cpu mem branch stats stats_lines
         cpu=$(get_cpu_usage)
@@ -381,18 +306,17 @@ render_dashboard() {
         branch=$(get_git_branch)
         stats=$(build_stats_lines "$cpu" "$mem" "$state" "$branch")
 
-        # 分行（截断到 PANEL_HEIGHT 行）
+        # 分行（截断到可用行数）
         stats_lines=()
         while IFS= read -r line; do stats_lines+=("$line"); done \
             <<< "$(printf '%s\n' "$stats" | layout_clip_lines "$term_h")"
 
-        # ── 输出自适应行数：左侧留空顶格 ╎ 右侧监控 ──
+        # ── 输出自适应行数：左侧留空 ╎ 右侧监控 ──
         for ((i=0; i<term_h; i++)); do
             local sep_str
             sep_str=$(layout_sep_str "$i")
             local right="${stats_lines[$i]:-}"
             right=$(layout_trunc_str "$right" "$right_w")
-            # 左侧留空（顶格到分隔符）
             buffer+="$(printf '%*s' "$left_w" '')${sep_str}${right}"
             buffer+=$'\033[K'
             if [ $((i + 1)) -lt "$term_h" ]; then
