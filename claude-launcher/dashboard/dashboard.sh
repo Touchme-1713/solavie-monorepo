@@ -273,28 +273,48 @@ text_fallback() {
 
 # ── 系统状态文本 ─────────────────────────────────────────────────────
 
-build_stats_lines() {
-    local cpu="$1"
-    local mem="$2"
-    local state="$3"
-    local branch="$4"
+render_widget_cpu() {
+    local cpu=$1
+    local bar
+    bar=$(make_bar "$cpu")
+    echo "CPU ${bar} ${cpu}%"
+}
+
+render_widget_mem() {
+    local mem=$1
+    local bar
+    bar=$(make_bar "$mem")
+    echo "MEM ${bar} ${mem}%"
+}
+
+render_widget_state() {
+    local state=$1
+    local emoji text
+    emoji=$(state_emoji "$state")
+    text=$(state_text "$state")
+    echo "${emoji} ${text}"
+}
+
+render_widget_gitclock() {
+    local branch=$1
     local now
     now=$(date "+%H:%M:%S")
+    echo "🌿 ${branch}  🕐${now}"
+}
 
-    local cpu_bar mem_bar
-    cpu_bar=$(make_bar "$cpu")
-    mem_bar=$(make_bar "$mem")
-
-    local emoji
-    emoji=$(state_emoji "$state")
-    local text
-    text=$(state_text "$state")
-
+build_stats_lines() {
+    local cpu="$1" mem="$2" state="$3" branch="$4"
     local lines=()
-    lines+=("CPU ${cpu_bar} ${cpu}%")
-    lines+=("MEM ${mem_bar} ${mem}%")
-    lines+=("${emoji} ${text}")
-    lines+=("🌿 ${branch}  🕐${now}")
+
+    for widget in $WIDGET_ORDER; do
+        case "$widget" in
+            cpu)      lines+=("$(render_widget_cpu "$cpu")") ;;
+            mem)      lines+=("$(render_widget_mem "$mem")") ;;
+            state)    lines+=("$(render_widget_state "$state")") ;;
+            gitclock) lines+=("$(render_widget_gitclock "$branch")") ;;
+        esac
+    done
+
     printf "%s\n" "${lines[@]}"
 }
 
