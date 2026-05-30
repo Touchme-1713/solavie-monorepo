@@ -311,13 +311,22 @@ render_dashboard() {
         while IFS= read -r line; do stats_lines+=("$line"); done \
             <<< "$(printf '%s\n' "$stats" | layout_clip_lines "$term_h")"
 
-        # ── 输出自适应行数：左侧留空 ╎ 右侧监控 ──
+        # ── 输出自适应行数：第一行显示猫娘状态 ╎ 右侧监控 ──
+        local emoji stxt indicator
+        emoji=$(state_emoji "$state")
+        stxt=$(state_text "$state")
+        indicator="${emoji} 小索 ${stxt}"
         for ((i=0; i<term_h; i++)); do
-            local sep_str
+            local sep_str left_content
             sep_str=$(layout_sep_str "$i")
             local right="${stats_lines[$i]:-}"
             right=$(layout_trunc_str "$right" "$right_w")
-            buffer+="$(printf '%*s' "$left_w" '')${sep_str}${right}"
+            if [ "$i" -eq 0 ]; then
+                left_content=$(pad_right "$indicator" "$left_w")
+            else
+                left_content="$(printf '%*s' "$left_w" '')"
+            fi
+            buffer+="${left_content}${sep_str}${right}"
             buffer+=$'\033[K'
             if [ $((i + 1)) -lt "$term_h" ]; then
                 buffer+=$'\n'
