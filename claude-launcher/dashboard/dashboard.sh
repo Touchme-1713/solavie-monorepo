@@ -9,41 +9,13 @@
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 source "$SCRIPT_DIR/config.sh"
+source "$SCRIPT_DIR/layout_engine.sh"
 
 # 确保 frames 目录存在
 mkdir -p "$FRAME_DIR"
 
 # ── 终端设置 ──────────────────────────────────────────────────────────
 export TERM="${TERM:-xterm-256color}"
-
-# ── 工具函数 ──────────────────────────────────────────────────────────
-
-# 去除 ANSI 转义码（只保留可见字符用于宽度计算）
-strip_ansi() {
-    # 处理：颜色码 \e[...m, 光标移动 \e[...[A-Z], OSC 序列 \e]...\a 等
-    sed -e 's/\x1b\[[0-9;]*[a-zA-Z]//g' \
-        -e 's/\x1b\][0-9;]*[^\x1b]*\x1b\\//g' \
-        -e 's/\x1b[^m]*m//g'
-}
-
-# 计算可见字符串长度
-visible_len() {
-    echo "$1" | strip_ansi | wc -c | tr -d ' ' | xargs
-}
-
-# 右填充到指定宽度（正确处理 ANSI 码）
-pad_right() {
-    local str="$1"
-    local width="$2"
-    local len
-    len=$(visible_len "$str")
-    if [ "$len" -ge "$width" ]; then
-        echo -e "$str"
-    else
-        local padding=$((width - len))
-        printf "%s%${padding}s" "$str" ""
-    fi
-}
 
 # ── 配置解析 ──────────────────────────────────────────────────────────
 
@@ -329,39 +301,82 @@ build_stats_lines() {
 # ── 仪表盘渲染 ───────────────────────────────────────────────────────
 
 render_dashboard() {
-    local state="$1"
-    local frame_num="$2"
+    local state="$1" frame_num="$2"
 
-    # ── 采集数据 ──
-    local cpu mem branch
+    # ── 1. 获取终端尺寸并计算分区 ──
+    local term_w term_h left_w right_w space
+    read -r term_w term_h <<< "$(layout_get_dims)"
+    read -r left_w right_w <<< "$(layout_calc_zones "$term_w")"
+    space=$(layout_check_space "$term_h" 4)
+
+    # ── 2. 移动光标到左上角（不清屏，防闪烁） ──
+    tput cup 0 0 2>/dev/null || printf "\033[H"
+
+    # ── 3. 空间严重不足 → 单行压缩模式 ──
+    if [ "$space" = "critical" ]; then
+        local emoji stxt branch cpu mem
+        emoji=$(state_emoji "$state")
+        stxt=$(state_text "$state")
+        branch=$(get_git_branch)
+        cpu=$(get_cpu_usage)
+        mem=$(get_mem_usage)
+        layout_render_compact "$emoji" "$stxt" "$branch" "$cpu" "$mem"
+        # 清空剩余行
+        for ((i=1; i<=term_h; i++)); do
+            echo -e "\033[K"
+            [ "$i" -lt "$term_h" ] && echo
+        done
+        return
+    fi
+
+    # ── 4. 空间偏紧 → 精简双栏模式 ──
+    if [ "$space" = "tight" ]; then
+        local cpu mem branch catgirl stats
+        cpu=$(get_cpu_usage)
+        mem=$(get_mem_usage)
+        branch=$(get_git_branch)
+        catgirl=$(render_frame "$state" "$frame_num")
+        stats=$(build_stats_lines "$cpu" "$mem" "$state" "$branch")
+        layout_render_tight "$catgirl" "$stats" "$left_w" "$right_w" 2
+        # 清空剩余行
+        for ((i=2; i<=term_h; i++)); do
+            echo -e "\033[K"
+            [ "$i" -lt "$term_h" ] && echo
+        done
+        return
+    fi
+
+    # ── 5. 空间充足 → 完整双栏模式 ──
+    local cpu mem branch catgirl stats catgirl_lines stats_lines
     cpu=$(get_cpu_usage)
     mem=$(get_mem_usage)
     branch=$(get_git_branch)
 
-    # ── 渲染猫娘 ──
-    local catgirl
     catgirl=$(render_frame "$state" "$frame_num")
-
-    # ── 构建状态文本 ──
-    local stats
     stats=$(build_stats_lines "$cpu" "$mem" "$state" "$branch")
 
-    # ── 分行 ──
-    mapfile -t catgirl_lines <<< "$catgirl"
-    mapfile -t stats_lines <<< "$stats"
+    # 分行（同时截断到可用行数）
+    catgirl_lines=()
+    while IFS= read -r line; do catgirl_lines+=("$line"); done \
+        <<< "$(echo "$catgirl" | layout_clip_lines "$term_h")"
+    stats_lines=()
+    while IFS= read -r line; do stats_lines+=("$line"); done \
+        <<< "$(echo "$stats" | layout_clip_lines "$term_h")"
 
     local max=${#catgirl_lines[@]}
     [ "${#stats_lines[@]}" -gt "$max" ] && max="${#stats_lines[@]}"
 
-    # ── 移动光标到左上角（不清屏，防闪烁） ──
-    tput cup 0 0 2>/dev/null || printf "\033[H"
-
-    # ── 合并左右显示 ──
+    # ── 合并左右显示，各栏按比例宽度渲染 ──
     for ((i=0; i<max; i++)); do
         local left="${catgirl_lines[$i]:-}"
         local right="${stats_lines[$i]:-}"
+
+        # 截断超长内容（防止溢出）
+        left=$(layout_trunc_str "$left" "$left_w")
+        right=$(layout_trunc_str "$right" "$right_w")
+
         local padded
-        padded=$(pad_right "$left" "$LEFT_COL_WIDTH")
+        padded=$(pad_right "$left" "$left_w")
         # \033[K = 清除行尾残留字符
         echo -ne "${padded} │ ${right}\033[K"
         if [ $((i + 1)) -lt "$max" ]; then
@@ -369,10 +384,12 @@ render_dashboard() {
         fi
     done
 
-    # ── 清除行尾多余行（当 top pane 高度 > 内容行数时） ──
-    # 最多清到 6 行，防止清理过多
-    for ((i=max; i<6; i++)); do
+    # ── 6. 清除下方多余行（根据窗格高度动态计算，防止残留） ──
+    local clear_start=$max
+    [ "$clear_start" -lt 1 ] && clear_start=1
+    for ((i=clear_start; i<=term_h; i++)); do
         echo -e "\033[K"
+        [ "$i" -lt "$term_h" ] && echo
     done
 }
 
