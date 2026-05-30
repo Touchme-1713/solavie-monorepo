@@ -16,7 +16,7 @@
 #   layout_render_topbar W  渲染顶部分隔栏           输出: 分隔栏字符串
 # ────────────────────────────────────────────────────────────────────────────
 
-# 分隔符宽度（" │ " 占用 3 列）
+# 分隔符宽度（" ┃ " 占用 3 列）
 LAYOUT_SEP_WIDTH=3
 
 # ── 工具函数 ───────────────────────────────────────────────────────────
@@ -234,7 +234,7 @@ layout_render_tight() {
         local right="${stats_lines[$i]:-}"
         local padded
         padded=$(pad_right "$left" "$left_w")
-        echo -ne "${padded} │ ${right}"
+        echo -ne "${padded} ┃ ${right}"
         [ $((i + 1)) -lt "$max" ] && echo
     done
 }

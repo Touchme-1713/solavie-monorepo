@@ -292,14 +292,14 @@ render_widget_state() {
     local emoji text
     emoji=$(state_emoji "$state")
     text=$(state_text "$state")
-    echo "${emoji} ${text}"
+    echo "STA ${emoji} ${text}"
 }
 
 render_widget_gitclock() {
     local branch=$1
     local now
     now=$(date "+%H:%M:%S")
-    echo "🌿 ${branch}  🕐${now}"
+    echo "GIT 🌿 ${branch}  🕐${now}"
 }
 
 build_stats_lines() {
@@ -391,7 +391,7 @@ render_dashboard() {
                 right=$(layout_trunc_str "$right" "$right_w")
                 local padded
                 padded=$(pad_right "$left" "$left_w")
-                buffer+="${padded} │ ${right}"
+                buffer+="${padded} ┃ ${right}"
             fi
             buffer+=$'\033[K'
             if [ $((i + 1)) -lt "$term_h" ]; then
