@@ -160,14 +160,10 @@ render_table() {
     total_output=$(get_total_output_tokens)
     token_rate=$(get_token_rate)
 
-    local cpu_bar; cpu_bar=$(make_bar "$cpu")
-    local mem_bar; mem_bar=$(make_bar "$mem")
-
-    local cpu_val="${cpu_bar} ${cpu}%"
-    local mem_val="${mem_bar} ${mem}%"
-    local sta_val="$(state_emoji "$state") $(state_text "$state")"
-    local rate_val="${token_rate} tok/s"
-    local total_val="$(format_number "$total_output") tok"
+    local cpu_val="${cpu}%"
+    local mem_val="${mem}%"
+    local sta_val="$(state_text "$state")"
+    local token_val="$(format_number "$total_output") token  ${token_rate} t/s"
 
     # ── 窗格尺寸 ──
     local pane_w pane_h
@@ -175,31 +171,28 @@ render_table() {
     [ -z "$pane_w" ] || [ "$pane_w" -lt 20 ] && pane_w=50
     [ -z "$pane_h" ] || [ "$pane_h" -lt 5 ] && pane_h=15
 
-    # 右列宽度：pane_w = 左列(7) + 右列(R) + 3个│ + 2个空格 = R + 12
-    local R=$((pane_w - 12))
-    [ "$R" -lt 10 ] && R=10
+    # 固定列宽：指标(6) 状态(10) CPU(5) MEM(5)，token列自适应
+    local col5=$((pane_w - 42))
+    [ "$col5" -lt 10 ] && col5=10
 
-    # ── 构建分隔线字符 ──
-    printf -v left_sep '%*s' 7 ''; left_sep=${left_sep// /─}
-    printf -v right_sep '%*s' $((R+2)) ''; right_sep=${right_sep// /─}
+    # ── 构建各段分隔线 ──
+    printf -v b1 '%*s' 8 '';  b1=${b1// /─}
+    printf -v b2 '%*s' 12 ''; b2=${b2// /─}
+    printf -v b3 '%*s' 7 '';  b3=${b3// /─}
+    printf -v b4 '%*s' 7 '';  b4=${b4// /─}
+    printf -v b5 '%*s' $((col5+2)) ''; b5=${b5// /─}
 
-    # ── 渲染表格 ──
+    # ── 渲染转置表格（2行 × N列） ──
     clear
 
-    printf '%s%s%s%s%s\n' '┌' "$left_sep" '┬' "$right_sep" '┐'
-    printf '│ %-5s │ %-*s │\n' 'CPU'   "$R" "$cpu_val"
-    printf '%s%s%s%s%s\n' '├' "$left_sep" '┼' "$right_sep" '┤'
-    printf '│ %-5s │ %-*s │\n' 'MEM'   "$R" "$mem_val"
-    printf '%s%s%s%s%s\n' '├' "$left_sep" '┼' "$right_sep" '┤'
-    printf '│ %-5s │ %-*s │\n' 'STA'   "$R" "$sta_val"
-    printf '%s%s%s%s%s\n' '├' "$left_sep" '┼' "$right_sep" '┤'
-    printf '│ %-5s │ %-*s │\n' 'tok/s' "$R" "$rate_val"
-    printf '%s%s%s%s%s\n' '├' "$left_sep" '┼' "$right_sep" '┤'
-    printf '│ %-5s │ %-*s │\n' '总计'  "$R" "$total_val"
-    printf '%s%s%s%s%s\n' '└' "$left_sep" '┴' "$right_sep" '┘'
+    printf '%s%s%s%s%s%s%s%s%s%s%s\n' '┌' "$b1" '┬' "$b2" '┬' "$b3" '┬' "$b4" '┬' "$b5" '┐'
+    printf '│ %-6s │ %-10s │ %-5s │ %-5s │ %-*s │\n' '指标'  '状态'  'CPU'  'MEM'  "$col5" 'token用量统计'
+    printf '%s%s%s%s%s%s%s%s%s%s%s\n' '├' "$b1" '┼' "$b2" '┼' "$b3" '┼' "$b4" '┼' "$b5" '┤'
+    printf '│ %-6s │ %-10s │ %-5s │ %-5s │ %-*s │\n' '数值'  "$sta_val"  "$cpu_val"  "$mem_val"  "$col5" "$token_val"
+    printf '%s%s%s%s%s%s%s%s%s%s%s\n' '└' "$b1" '┴' "$b2" '┴' "$b3" '┴' "$b4" '┴' "$b5" '┘'
 
     # ── 填充剩余行 ──
-    local used_rows=11
+    local used_rows=5
     for ((i=used_rows; i<pane_h; i++)); do printf '\n'; done
 }
 
