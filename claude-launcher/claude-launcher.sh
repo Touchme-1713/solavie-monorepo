@@ -90,12 +90,16 @@ sleep 0.8
 # 切换到项目目录再启动，确保 CLAUDE.md 被加载
 tmux send-keys -t "$SESSION_NAME:claude.1" "cd '$SCRIPT_DIR' && claude" Enter
 
-# ── tmux 窗口美化 ────────────────────────────────────────────────────
+# ── tmux 窗口美化与交互配置 ───────────────────────────────────────────
 tmux set-option -t "$SESSION_NAME" status off          # 隐藏 tmux 状态栏（用我们的仪表盘替代）
 tmux set-option -t "$SESSION_NAME" pane-border-status top
 tmux set-option -t "$SESSION_NAME" pane-border-format " #{pane_index} "
 tmux select-pane -t "$SESSION_NAME:claude.1" -T "Claude Code"
 tmux select-pane -t "$SESSION_NAME:claude.0" -T "🐱 小索仪表盘"
+tmux set-option -t "$SESSION_NAME" mouse on            # 启用鼠标支持：悬停/翻页时滚轮随窗格
+
+# 焦点默认给 Claude 窗格（底栏），触控板双指滑动即可浏览对话历史
+tmux select-pane -t "$SESSION_NAME:claude.1"
 
 # ── 启动后提醒 ───────────────────────────────────────────────────────
 echo -e "  ${GREEN}✦ 已启动！${NC}"
@@ -106,6 +110,8 @@ echo -e "  ${CYAN}  │${NC}"
 echo -e "  ${CYAN}  │ 退出: 关闭 tmux 窗口即可${NC}"
 echo -e "  ${CYAN}  │ 重启: Ctrl+C 重新运行本脚本${NC}"
 echo -e "  ${CYAN}  │${NC}"
+echo -e "  ${CYAN}  │ 🖱️ 触控板双指滑动 = 浏览 Claude 对话历史${NC}"
+echo -e "  ${CYAN}  │    ↑/↓ 键 = 控制常规滚动${NC}"
 echo -e "  ${CYAN}  │ 提示: 在 dashboard/frames/ 放入像素帧${NC}"
 echo -e "  ${CYAN}  │       PNG 文件即可显示猫娘动画${NC}"
 echo -e "  ${CYAN}  └─────────────────────────────────${NC}"
