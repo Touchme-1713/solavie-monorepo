@@ -7,48 +7,33 @@
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FRAME_DIR="$PROJECT_ROOT/dashboard/frames"
 
-# ── 动画配置 ──────────────────────────────────────────────────────────
-# 格式: "frames:<帧数>;speed:<秒/帧>;mode:<loop|ping-pong>"
-#
-#   loop       1→2→3→1→2→3→...         （重复动作）
-#   ping-pong  1→2→3→2→1→2→3→...       （来回动作，推荐）
-#
-declare -A ANIM_CONFIG
-ANIM_CONFIG[idle]="frames:3;speed:2.0;mode:ping-pong"       # 待机：悠哉晃
-ANIM_CONFIG[thinking]="frames:4;speed:0.5;mode:ping-pong"    # 思考：快速动
-ANIM_CONFIG[working]="frames:2;speed:0.5;mode:loop"          # 工作：正常的节奏
-ANIM_CONFIG[waiting]="frames:2;speed:0.8;mode:ping-pong"     # 等待：慢悠悠
-
-# ── Chafa 渲染参数（PNG → ANSI 字符画）───────────────────────────────
-# --symbols=block  用半角块字符 █▄▀ 显示像素（最清晰的选项）
-# --size=WxH       控制输出占用的终端列数和行数
-#   W: 字符宽度（1字符=1列），H: 字符行数
-#   推荐 W=28 H=4，示例 60×30px 内像素画可完整显示
-CHAFA_SIZE="28x4"
-CHAFA_OPTS="--symbols=block --size=${CHAFA_SIZE} --color-space=rgb --optimize=9"
+# ── 像素帧尺寸 ──────────────────────────────────────────────────────
+# Master 手绘的文本像素帧尺寸（字符数：宽×高）
+TEXT_FRAME_W=80
+TEXT_FRAME_H=40
 
 # ── 仪表盘布局 — 紧凑左栏 0.28:0.72 ──────────────────────────────
-# 左栏只装猫娘像素画（~28字符宽），右栏系统监控填满剩余
+# 左栏展示 Master 手绘像素帧（~80字符宽），右栏系统监控填满剩余
 #
 # 分区示意:
-#   ┌─── 猫娘像素画区 ───┬────────── 可调节监控组件 ──────────────┐
-#   │      /\_/\          │ CPU ██████░░░░ 50%                  │
-#   │     (｡･ω･｡)ﾉ       │ MEM ███░░░░░░░ 30%                  │
-#   │     (  )つ🎹        │ 🔧 工作中...                         │
-#   │      U U            │ 🌿 main  🕐14:30                    │
-#   │ ← 0.28 →│ ←              0.72                          → │
-#   └─────────────────────┴──────────────────────────────────────┘
-# 左栏（猫娘动画区）比例 — 紧凑布局，刚好装下像素画
-LAYOUT_LEFT_RATIO=0.28
+#   ┌────────── 猫娘像素画区 ──────────┬──────── 系统监控 ──────────┐
+#   │  Master 手绘文本像素帧            │ CPU ██████░░░░ 50%       │
+#   │  居中展示在左窗格                  │ MEM ███░░░░░░░ 30%       │
+#   │                                   │ 🔧 工作中...              │
+#   │                                   │ 🌿 main  🕐14:30         │
+#   │ ←        TEXT_FRAME_W=80       → │←      自适应填充       → │
+#   └───────────────────────────────────┴────────────────────────────┘
+# 左栏（猫娘动画区）比例 — 补偿文本帧大了，调整布局
+LAYOUT_LEFT_RATIO=0.62
 
 # 左栏最小宽度（字符数）— 太窄猫娘会挤扁
-LAYOUT_MIN_LEFT=22
+LAYOUT_MIN_LEFT=60
 
 # 左栏最大宽度（字符数）— 防止宽屏浪费空间（0=不限制）
-LAYOUT_MAX_LEFT=32
+LAYOUT_MAX_LEFT=90
 
 # 右栏最小宽度（字符数）
-LAYOUT_MIN_RIGHT=25
+LAYOUT_MIN_RIGHT=30
 
 # 最大渲染行数（0=不限制，自动适配窗格高度）
 LAYOUT_MAX_LINES=0

@@ -29,37 +29,17 @@ echo "  ╰───────────────────────
 echo -e "${NC}"
 
 # ── 依赖检查 ──────────────────────────────────────────────────────────
-MISSING=()
-
-check_dep() {
-    if ! command -v "$1" &>/dev/null; then
-        MISSING+=("$1")
-        return 1
-    fi
-    return 0
-}
 
 echo -e "  ${BOLD}检查依赖...${NC}"
 
-check_dep tmux       || echo -e "    ${RED}✗ tmux${NC}"
-check_dep chafa      || echo -e "    ${YELLOW}⚠ chafa (可选，安装后支持PNG像素画渲染)${NC}"
-
-# chafa 可选，提醒安装
-if ! command -v chafa &>/dev/null; then
-    echo -e "  ${YELLOW}  → 建议安装 chafa: brew install chafa${NC}"
-fi
-
-# 检查是否缺少关键依赖
-if [ ${#MISSING[@]} -gt 0 ]; then
-    echo -e "\n  ${RED}${BOLD}✗ 缺少必要依赖:${NC}"
-    for dep in "${MISSING[@]}"; do
-        echo -e "    - ${dep}"
-    done
-    echo -e "  ${YELLOW}请安装后重试${NC}"
+if ! command -v tmux &>/dev/null; then
+    echo -e "  ${RED}${BOLD}✗ 缺少 tmux!${NC}"
+    echo -e "  ${YELLOW}请安装 tmux: brew install tmux${NC}"
     exit 1
 fi
 
-echo -e "  ${GREEN}✓ 依赖检查通过${NC}\n"
+echo -e "  ${GREEN}✓ tmux 已安装${NC}"
+echo -e "  ${CYAN}  ✦ 文本像素帧模式（无需 chafa）${NC}\n"
 
 # ── 清理旧会话 ───────────────────────────────────────────────────────
 tmux has-session -t "$SESSION_NAME" 2>/dev/null && {
@@ -77,23 +57,53 @@ chmod +x "$CATGIRL_SCRIPT" "$MONITOR_SCRIPT" 2>/dev/null || true
 # ── 创建 tmux 会话 ───────────────────────────────────────────────────
 echo -e "  ${GREEN}✦ 启动 tmux 会话...${NC}"
 
+# ── 动态计算布局 ──────────────────────────────────────────────────
+# 加载配置获取文本帧尺寸
+source "$SCRIPT_DIR/dashboard/config.sh" >/dev/null 2>&1 || true
+frame_w="${TEXT_FRAME_W:-80}"
+frame_h="${TEXT_FRAME_H:-40}"
+
+# 获取终端行列数
+read -r term_h term_w <<< "$(stty size 2>/dev/null)"
+term_w=${term_w:-120}
+term_h=${term_h:-40}
+
+# 竖直分割：顶栏高度 = 文本帧高度，底栏(Claude Code)至少保留
+MIN_BOTTOM=12
+top_rows=$frame_h
+max_top=$((term_h - MIN_BOTTOM))
+[ "$top_rows" -gt "$max_top" ] && top_rows=$max_top
+[ "$top_rows" -gt "$term_h" ] && top_rows=$term_h
+
+bot_rows=$((term_h - top_rows))
+bot_pct=$((bot_rows * 100 / term_h))
+
+# 水平分割（顶栏内部）：pane0 宽 = 文本帧宽，pane1 自适应填满
+p0_cols=$frame_w
+[ "$p0_cols" -gt "$term_w" ] && p0_cols=$term_w
+right_cols=$((term_w - p0_cols))
+right_pct=$((right_cols * 100 / term_w))
+
+echo -e "  ${GREEN}  ○ ${p0_cols}×${top_rows} (pane0 文本帧尺寸, pane2 ${bot_rows}行)${NC}"
+
 # 创建后台会话
 tmux new-session -d -s "$SESSION_NAME" -n claude -c "$SCRIPT_DIR"
 
-# 第1步：垂直分割 — 顶栏(仪表盘15%) / 底栏(Claude Code 85%)
-tmux split-window -v -p 85
+# 第1步：竖直分割 — 顶栏(pane0+pane1 仪表盘) / 底栏(pane2 Claude Code)
+#   顶栏高度 = 文本帧高度（适应 Master 手绘像素帧）
+tmux split-window -v -p $bot_pct
 
-# 第2步：在顶栏中水平分割 — 左(猫娘28%) / 右(监控72%)
+# 第2步：顶栏水平分割 — 左(pane0 文本帧) / 右(pane1 自适应填满)
 tmux select-pane -t 0
-tmux split-window -h -p 72
+tmux split-window -h -p $right_pct
 
 # 对调 pane 1 和 pane 2 的位置，让编号按自然顺序排列
 tmux swap-pane -d -s 1 -t 2
 
-# 现布局（3 个原生 tmux 窗格）:
-#   pane 0 = 左顶 → 🐱 猫娘动画（28%）
-#   pane 1 = 右顶 → 📊 系统监控（72%）
-#   pane 2 = 底   → 💬 Claude Code（全宽85%）
+# 布局（3 个原生 tmux 窗格）:
+#   pane 0 = 顶左 → 🐱 猫娘像素帧（${p0_cols}ch × ${top_rows}行）
+#   pane 1 = 顶右 → 📊 系统监控（自适应填满）
+#   pane 2 = 底   → 💬 Claude Code（全宽 ${bot_rows} 行）
 
 # 发送启动命令
 tmux send-keys -t "$SESSION_NAME:claude.0" "bash '$CATGIRL_SCRIPT'" Enter
@@ -125,7 +135,7 @@ echo -e "  ${CYAN}  │ 退出: 关闭 tmux 窗口即可${NC}"
 echo -e "  ${CYAN}  │ 重启: Ctrl+C 重新运行本脚本${NC}"
 echo -e "  ${CYAN}  │${NC}"
 echo -e "  ${CYAN}  │ 🖱️ 触控板双指滑动 = 浏览 Claude 对话历史${NC}"
-echo -e "  ${CYAN}  │ 在 frames/ 放入像素帧即可显示动画${NC}"
+echo -e "  ${CYAN}  │ ✦ Master 手绘文本像素帧模式${NC}"
 echo -e "  ${CYAN}  └─────────────────────────────────${NC}"
 echo ""
 
