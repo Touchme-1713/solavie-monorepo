@@ -1,2 +1,5 @@
 __pycache__/
 *.pyc
+
+# macOS 桌面残留
+.DS_Store
