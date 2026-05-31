@@ -80,47 +80,26 @@ render_frame() {
 
         # ── 水平居中裁剪：防换行 ──
         crop_horiz() {
-            local line
-            while IFS= read -r line; do
-                local len=${#line}
-                if [ "$len" -le "$pane_w" ]; then
-                    echo "$line"
-                else
-                    local offset=$(( (len - pane_w) / 2 ))
-                    echo "${line:$offset:$pane_w}"
-                fi
-            done
+            python3 -c "
+                import sys, re
+                ESC = chr(27)
+                pane_w = int(sys.argv[1])
+                # 匹配 ANSI 前缀+字符+复位码为一个完整像素
+                pat = fr'({ESC}\[[0-9;]*m.{ESC}\[0m)'
+                for line in sys.stdin:
+                    line = line.rstrip(chr(10))
+                    parts = re.findall(pat, line)
+                    vis_len = len(parts) if parts else len(line)
+                    if vis_len <= pane_w:
+                        print(line)
+                    else:
+                        off = (vis_len - pane_w) // 2
+                        if parts:
+                            print(''.join(parts[off:off+pane_w]))
+                        else:
+                            print(line[off:off+pane_w])
+            " "$pane_w"
         }
-
-        if [ "$total_lines" -le "$pane_h" ]; then
-            # 帧完全放得下 → 垂直居中 + 水平居中裁剪
-            local pad_top=$(((pane_h - total_lines) / 2))
-            [ "$pad_top" -lt 0 ] && pad_top=0
-            for ((i=0; i<pad_top; i++)); do echo; done
-            cat "$txt" | crop_horiz
-        else
-            # 帧比窗格高 → 垂直居中裁剪 + 水平居中裁剪
-            local offset=$(((total_lines - pane_h) / 2))
-            tail -n "+$((offset + 1))" "$txt" | head -n "$pane_h" | crop_horiz
-        fi
-        return
-    fi
-
-    # ── 无文本帧 → 文字 fallback ──
-    local emoji; emoji=$(state_emoji "$state")
-    local text; text=$(state_text "$state")
-    clear
-    echo ""
-    echo ""
-    echo "     🐱 小索仪表盘"
-    echo "     ─────────────"
-    echo ""
-    echo "     ${emoji} ${text}"
-    echo ""
-    echo "     将 frame.txt"
-    echo "     放入 frames/${state}/"
-    echo "     即可显示像素画"
-}
 
 # ── 主循环 ──────────────────────────────────────────────────────────
 
