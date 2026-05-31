@@ -70,7 +70,7 @@ bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh status
 
 | 参数 | 默认值 | 说明 |
 |------|:------:|------|
-| `LAYOUT_TOP_ROWS` | `19` | 顶栏固定行高（帧17行+边距2行） |
+| `LAYOUT_TOP_ROWS` | `17` | 顶栏固定行高（紧密贴合帧大小） |
 | `LAYOUT_P0_COLS` | `60` | pane0（像素帧）固定列宽 |
 | `LAYOUT_MIN_LEFT` | `30` | 左栏最小宽度兜底（字符数） |
 | `LAYOUT_MIN_RIGHT` | `60` | 右栏最小宽度兜底（字符数） |
@@ -267,7 +267,7 @@ npx tweakcc --apply
 |------|:----:|------|
 | `TEXT_FRAME_W` | 数字 | Braille 帧宽度，如 `57` |
 | `TEXT_FRAME_H` | 数字 | Braille 帧高度，如 `17` |
-| `LAYOUT_TOP_ROWS` | 数字 | 顶栏固定行高，如 `19` |
+| `LAYOUT_TOP_ROWS` | 数字 | 顶栏固定行高，如 `17` |
 | `LAYOUT_P0_COLS` | 数字 | pane0 固定列宽，如 `60` |
 | `LAYOUT_MIN_LEFT` | 数字 | 左栏最小宽兜底，如 `30` |
 | `LAYOUT_MIN_RIGHT` | 数字 | 右栏最小宽兜底，如 `60` |

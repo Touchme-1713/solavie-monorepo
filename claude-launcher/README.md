@@ -101,7 +101,7 @@ npx tweakcc --apply
 |--------|--------|------|
 | `TEXT_FRAME_W` | 57 | Braille 像素帧宽度（字符数） |
 | `TEXT_FRAME_H` | 17 | Braille 像素帧高度（行数） |
-| `LAYOUT_TOP_ROWS` | 19 | 顶栏固定行高 |
+| `LAYOUT_TOP_ROWS` | 17 | 顶栏固定行高 |
 | `LAYOUT_P0_COLS` | 60 | pane0（像素帧）固定列宽 |
 | `LAYOUT_MIN_LEFT` | 30 | 左栏最小宽度 |
 | `LAYOUT_MIN_RIGHT` | 60 | 右栏最小宽度 |

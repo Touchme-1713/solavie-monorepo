@@ -179,7 +179,7 @@ apply_preset() {
 
     case "$preset" in
         default|normal)
-            write_config "LAYOUT_TOP_ROWS" "19"
+            write_config "LAYOUT_TOP_ROWS" "17"
             write_config "LAYOUT_P0_COLS" "60"
             write_config "BAR_TOTAL" "10"
             write_config "POLL_INTERVAL" "0.3"
