@@ -101,6 +101,36 @@ render_frame() {
             " "$pane_w"
         }
 
+        if [ "$total_lines" -le "$pane_h" ]; then
+            # 帧完全放得下 → 垂直居中 + 水平居中裁剪
+            local pad_top=$(((pane_h - total_lines) / 2))
+            [ "$pad_top" -lt 0 ] && pad_top=0
+            for ((i=0; i<pad_top; i++)); do echo; done
+            cat "$txt" | crop_horiz
+        else
+            # 帧比窗格高 → 垂直居中裁剪 + 水平居中裁剪
+            local offset=$(((total_lines - pane_h) / 2))
+            tail -n "+$((offset + 1))" "$txt" | head -n "$pane_h" | crop_horiz
+        fi
+        return
+    fi
+
+    # ── 无文本帧 → 文字 fallback ──
+    local emoji; emoji=$(state_emoji "$state")
+    local text; text=$(state_text "$state")
+    clear
+    echo ""
+    echo ""
+    echo "     🐱 小索仪表盘"
+    echo "     ─────────────"
+    echo ""
+    echo "     ${emoji} ${text}"
+    echo ""
+    echo "     将 frame.txt"
+    echo "     放入 frames/${state}/"
+    echo "     即可显示像素画"
+}
+
 # ── 主循环 ──────────────────────────────────────────────────────────
 
 cleanup() { tput cnorm 2>/dev/null || true; clear; exit 0; }
