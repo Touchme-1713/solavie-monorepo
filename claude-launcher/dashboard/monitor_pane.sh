@@ -227,8 +227,8 @@ render_minimal() {
         "$YELLOW" "$state_ico" "$state_txt" "$RST" \
         "$BLUE" "$token_str" "$RST"
 
-    # 分隔线
-    printf -v sep '%*s' "$pane_w" ''; sep=${sep// /─}
+    # 分隔线（使用 ASCII - 避免全宽字符撑爆窗格）
+    printf -v sep '%*s' "$pane_w" ''; sep=${sep// /-}
     printf "%b%s%b\n" "$GRAY" "$sep" "$RST"
 
     # 第 4 行：Git + 会话时长
