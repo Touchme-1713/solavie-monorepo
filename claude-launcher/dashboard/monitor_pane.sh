@@ -215,33 +215,36 @@ render_minimal() {
     local RST='\033[0m'   CYAN='\033[36m'   PURPLE='\033[35m'
     local YELLOW='\033[33m'   BLUE='\033[34m'   GRAY='\033[90m'
 
-    printf '\033[2J\033[H'
+    # ── 批量构建输出，避免 \033[2J 清屏与写内容之间的竞态 ──
+    # 回行首 + 清光标到末尾（\033[H\033[J），然后逐行写，一次性输出
+    local sep_line info_line out
 
-    # 第 1 行：CPU + MEM
-    printf "%b💻 CPU %s %s%%%b   %b💾 MEM %s %s%%%b\n" \
-        "$CYAN" "$cpu_bar" "$cpu" "$RST" \
-        "$PURPLE" "$mem_bar" "$mem" "$RST"
+    printf -v sep_line '%*s' "$pane_w" ''; sep_line=${sep_line// /-}
 
-    # 第 2 行：状态 + Token
-    printf "%b%s %s%b   %b📊 %s%b\n" \
-        "$YELLOW" "$state_ico" "$state_txt" "$RST" \
-        "$BLUE" "$token_str" "$RST"
-
-    # 分隔线（使用 ASCII - 避免全宽字符撑爆窗格）
-    printf -v sep '%*s' "$pane_w" ''; sep=${sep// /-}
-    printf "%b%s%b\n" "$GRAY" "$sep" "$RST"
-
-    # 第 4 行：Git + 会话时长
-    local info_line=""
+    info_line=""
     [ -n "$branch" ] && info_line="🌱 ${branch}"
     [ -n "$modified" ] && info_line="${info_line} ${modified}"
     [ -n "$last_commit" ] && info_line="${info_line}   📝 ${last_commit}"
     info_line="${info_line}   ⏱ ${elapsed}"
-    printf "%b%s%b\n" "$GRAY" "$info_line" "$RST"
+
+    # 一次性组装全部输出（\033[H 回家 + \033[J 清到底，然后逐行写）
+    printf -v out \
+        '\033[H\033[J%b💻 CPU %s %s%%   %b💾 MEM %s %s%%%b\n'\
+'%b%s %s   %b📊 %s%b\n'\
+'%b%s%b\n'\
+'%b%s%b' \
+        "$CYAN" "$cpu_bar" "$cpu" \
+        "$PURPLE" "$mem_bar" "$mem" "$RST" \
+        "$YELLOW" "$state_ico" "$state_txt" \
+        "$BLUE" "$token_str" "$RST" \
+        "$GRAY" "$sep_line" "$RST" \
+        "$GRAY" "$info_line" "$RST"
 
     # ── 填充剩余行 ──
     local used_rows=4
-    for ((i=used_rows; i<pane_h; i++)); do printf '\n'; done
+    for ((i=used_rows; i<pane_h; i++)); do out+=$'\n'; done
+
+    printf '%s' "$out"
 }
 
 # ── 启动问候 ──────────────────────────────────────────────────────────
