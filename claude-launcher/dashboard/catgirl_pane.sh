@@ -78,16 +78,30 @@ render_frame() {
         total_lines=$(wc -l < "$txt" 2>/dev/null | tr -d ' ')
         [ -z "$total_lines" ] || [ "$total_lines" -eq 0 ] && total_lines=40
 
+        # ── 水平居中裁剪：防换行 ──
+        crop_horiz() {
+            local line
+            while IFS= read -r line; do
+                local len=${#line}
+                if [ "$len" -le "$pane_w" ]; then
+                    echo "$line"
+                else
+                    local offset=$(( (len - pane_w) / 2 ))
+                    echo "${line:$offset:$pane_w}"
+                fi
+            done
+        }
+
         if [ "$total_lines" -le "$pane_h" ]; then
-            # 帧完全放得下 → 垂直居中
+            # 帧完全放得下 → 垂直居中 + 水平居中裁剪
             local pad_top=$(((pane_h - total_lines) / 2))
             [ "$pad_top" -lt 0 ] && pad_top=0
             for ((i=0; i<pad_top; i++)); do echo; done
-            cat "$txt"
+            cat "$txt" | crop_horiz
         else
-            # 帧比窗格高 → 居中裁剪，只显示中间部分（避免溢出变形）
+            # 帧比窗格高 → 垂直居中裁剪 + 水平居中裁剪
             local offset=$(((total_lines - pane_h) / 2))
-            tail -n "+$((offset + 1))" "$txt" | head -n "$pane_h"
+            tail -n "+$((offset + 1))" "$txt" | head -n "$pane_h" | crop_horiz
         fi
         return
     fi

@@ -9,8 +9,8 @@ FRAME_DIR="$PROJECT_ROOT/dashboard/frames"
 
 # ── 像素帧尺寸 ──────────────────────────────────────────────────────
 # Master 手绘的文本像素帧尺寸（字符数：宽×高）
-TEXT_FRAME_W=80
-TEXT_FRAME_H=40
+TEXT_FRAME_W=150
+TEXT_FRAME_H=75
 
 # ── 仪表盘布局 — 可调参数 ──────────────────────────────────────
 # 通过这两个参数可快速调试窗格布局，改完重启仪表盘即可喵~
@@ -28,16 +28,16 @@ TEXT_FRAME_H=40
 #
 # pane2（底栏/Claude Code）在屏幕中的垂直占比（百分比）
 # 范围建议: 50~85，值越大 Claude Code 区越大，默认 66
-LAYOUT_BOTTOM_PCT=66
+LAYOUT_BOTTOM_PCT=85
 
 # pane0（猫娘像素画）在顶栏中的水平占比（百分比）
 # pane1（系统监控）自动占满剩余 (100 - 此值)%
 # 范围建议: 30~75，默认 62（适配 80列帧）
-LAYOUT_P0_PCT=62
+LAYOUT_P0_PCT=30
 
 # 最小宽度兜底（字符数）— 太窄猫娘或监控会挤扁
-LAYOUT_MIN_LEFT=60
-LAYOUT_MIN_RIGHT=30
+LAYOUT_MIN_LEFT=30
+LAYOUT_MIN_RIGHT=60
 
 # ── 右侧监控组件配置 ──────────────────────────────────────────────
 # 可用组件: cpu, mem, state, gitclock
