@@ -58,33 +58,30 @@ chmod +x "$CATGIRL_SCRIPT" "$MONITOR_SCRIPT" 2>/dev/null || true
 echo -e "  ${GREEN}✦ 启动 tmux 会话...${NC}"
 
 # ── 动态计算布局 ──────────────────────────────────────────────────
-# 加载配置获取文本帧尺寸
+# 加载配置（两个布局参数：LAYOUT_BOTTOM_PCT, LAYOUT_P0_PCT）
 source "$SCRIPT_DIR/dashboard/config.sh" >/dev/null 2>&1 || true
-frame_w="${TEXT_FRAME_W:-80}"
-frame_h="${TEXT_FRAME_H:-40}"
 
 # 获取终端行列数
 read -r term_h term_w <<< "$(stty size 2>/dev/null)"
 term_w=${term_w:-120}
 term_h=${term_h:-40}
 
-# 竖直分割：底栏(Claude Code)占窗口约 2/3（66%）
-# 顶栏（猫娘像素帧 + 监控）自适应剩余 ~1/3
-# 猫娘窗格会自动适配实际高度，无需硬绑 TEXT_FRAME_H
-BOTTOM_RATIO=66
-bot_pct=$BOTTOM_RATIO
+# 竖直分割：pane2（Claude Code）垂直占比由 config.sh 控制
+bot_pct="${LAYOUT_BOTTOM_PCT:-66}"
 bot_rows=$((term_h * bot_pct / 100))
 top_rows=$((term_h - bot_rows))
 # 防止顶栏被挤没（超小终端兜底）
-[ "$top_rows" -lt 6 ] && top_rows=6 && bot_rows=$((term_h - 6)) && bot_pct=$((bot_rows * 100 / term_h))
+[ "$top_rows" -lt 6 ] && top_rows=6 && bot_rows=$((term_h - 6))
 
-# 水平分割（顶栏内部）：pane0 宽 = 文本帧宽，pane1 自适应填满
-p0_cols=$frame_w
-[ "$p0_cols" -gt "$term_w" ] && p0_cols=$term_w
+# 水平分割（顶栏内部）：pane0 按 LAYOUT_P0_PCT% 分配，pane1 自适应填满
+p0_pct="${LAYOUT_P0_PCT:-62}"
+p0_cols=$((term_w * p0_pct / 100))
+[ "$p0_cols" -lt "$LAYOUT_MIN_LEFT" ] && p0_cols=$LAYOUT_MIN_LEFT
 right_cols=$((term_w - p0_cols))
+[ "$right_cols" -lt "$LAYOUT_MIN_RIGHT" ] && right_cols=$LAYOUT_MIN_RIGHT
 right_pct=$((right_cols * 100 / term_w))
 
-echo -e "  ${GREEN}  ○ 顶栏 ${top_rows}行 × pane0 ${p0_cols}列 | 底栏 ${bot_rows}行 (66%)${NC}"
+echo -e "  ${GREEN}  ○ 顶栏 ${top_rows}行 × pane0 ${p0_cols}列 (${p0_pct}%) | 底栏 ${bot_rows}行 (${bot_pct}%)${NC}"
 
 # 创建后台会话
 tmux new-session -d -s "$SESSION_NAME" -n claude -c "$SCRIPT_DIR"
