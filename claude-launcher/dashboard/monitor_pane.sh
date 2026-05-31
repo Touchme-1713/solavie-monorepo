@@ -215,7 +215,7 @@ render_minimal() {
     local RST='\033[0m'   CYAN='\033[36m'   PURPLE='\033[35m'
     local YELLOW='\033[33m'   BLUE='\033[34m'   GRAY='\033[90m'
 
-    clear
+    printf '\033[2J\033[H'
 
     # 第 1 行：CPU + MEM
     printf "%b💻 CPU %s %s%%%b   %b💾 MEM %s %s%%%b\n" \
