@@ -27,7 +27,7 @@ TEXT_FRAME_H=17
 #
 # pane2（底栏/Claude Code）在屏幕中的垂直占比（百分比）
 # 范围建议: 50~85，值越大 Claude Code 区越大，默认 66
-LAYOUT_BOTTOM_PCT=66
+LAYOUT_BOTTOM_PCT=75
 
 # pane0（猫娘像素画）在顶栏中的水平占比（百分比）
 # pane1（系统监控）自动占满剩余 (100 - 此值)%

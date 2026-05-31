@@ -84,7 +84,7 @@ right_pct=$((right_cols * 100 / term_w))
 echo -e "  ${GREEN}  ○ 顶栏 ${top_rows}行 × pane0 ${p0_cols}列 (${p0_pct}%) | 底栏 ${bot_rows}行 (${bot_pct}%)${NC}"
 
 # 创建后台会话
-tmux new-session -d -s "$SESSION_NAME" -n claude -c "$SCRIPT_DIR"
+tmux new-session -d -s "$SESSION_NAME" -n claude -c "$SCRIPT_DIR" -x "$term_w" -y "$term_h"
 
 # 第1步：竖直分割 — 顶栏(pane0+pane1 仪表盘 ~1/3) / 底栏(pane2 Claude Code ~2/3)
 #   底栏固定 ${bot_pct}%，顶栏自适应 ${top_rows}行（猫娘像素帧自动适配高度）
