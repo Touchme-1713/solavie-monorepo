@@ -102,7 +102,7 @@ get_total_output_tokens() {
     local jsonl_file
     jsonl_file=$(get_session_jsonl) || { echo "0"; return; }
     if command -v jq &>/dev/null; then
-        jq -n '[inputs | .message.usage.output_tokens // 0] | add' "$jsonl_file" 2>/dev/null || echo "0"
+        jq -n '[inputs | .message.usage.output_tokens // 0] | add // 0' "$jsonl_file" 2>/dev/null || echo "0"
     else
         grep -o '"output_tokens":[0-9]*' "$jsonl_file" 2>/dev/null | cut -d: -f2 | awk '{s+=$1} END{printf "%d", s}'
     fi
