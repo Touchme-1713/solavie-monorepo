@@ -19,7 +19,7 @@ allowed-tools:
 
 核心配置位于 **`dashboard/config.sh`**，包含：
 - 帧尺寸参数（TEXT_FRAME_W, TEXT_FRAME_H）
-- 布局参数（LAYOUT_LEFT_RATIO, LAYOUT_MIN_LEFT 等）
+- 布局参数（LAYOUT_TOP_ROWS, LAYOUT_P0_COLS, LAYOUT_MIN_LEFT 等）
 - 进度条样式（BAR_TOTAL, BAR_FILL, BAR_EMPTY）
 - 状态检测（POLL_INTERVAL, STATE_SIGNAL_FILE）
 
@@ -38,7 +38,7 @@ bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh list
 bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh get BAR_TOTAL
 
 # 修改配置项
-bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set LAYOUT_LEFT_RATIO 0.72
+bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set LAYOUT_P0_COLS 75
 
 # 应用预设
 bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh preset wide
@@ -61,28 +61,26 @@ bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh status
 
 | 参数 | 默认值 | 说明 |
 |------|:------:|------|
-| `TEXT_FRAME_W` | `80` | Master 手绘文本像素帧宽度（字符数） |
-| `TEXT_FRAME_H` | `40` | Master 手绘文本像素帧高度（行数） |
+| `TEXT_FRAME_W` | `57` | Braille 像素帧宽度（字符数） |
+| `TEXT_FRAME_H` | `17` | Braille 像素帧高度（行数） |
 
-仪表盘根据这些尺寸动态计算窗格布局。
+仪表盘根据这些尺寸计算窗格布局。
 
 ### 2️⃣ 布局配置
 
 | 参数 | 默认值 | 说明 |
 |------|:------:|------|
-| `LAYOUT_LEFT_RATIO` | `0.62` | 左栏（猫娘动画区）占比 |
-| `LAYOUT_MIN_LEFT` | `60` | 左栏最小宽度（字符数） |
-| `LAYOUT_MAX_LEFT` | `90` | 左栏最大宽度（0=不限制） |
-| `LAYOUT_MIN_RIGHT` | `30` | 右栏最小宽度 |
-| `LAYOUT_MAX_LINES` | `0` | 最大渲染行数（0=自动） |
-| `LAYOUT_SAFE_PAD` | `0` | 底部安全边距 |
+| `LAYOUT_TOP_ROWS` | `19` | 顶栏固定行高（帧17行+边距2行） |
+| `LAYOUT_P0_COLS` | `60` | pane0（像素帧）固定列宽 |
+| `LAYOUT_MIN_LEFT` | `30` | 左栏最小宽度兜底（字符数） |
+| `LAYOUT_MIN_RIGHT` | `60` | 右栏最小宽度兜底（字符数） |
 | `WIDGET_ORDER` | `cpu mem state gitclock` | 右侧监控组件顺序 |
 
 **示例调整：**
 
 ```bash
 # 猫娘区加宽
-bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set LAYOUT_LEFT_RATIO 0.72
+bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set LAYOUT_P0_COLS 75
 
 # 只显示 CPU 和状态
 bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set WIDGET_ORDER "cpu state"
@@ -145,13 +143,13 @@ bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh preset min
 ```bash
 bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh preset wide
 ```
-扩大猫娘区（72%），进度条更精细（15段），适合宽屏显示器。
+扩大猫娘区（pane0 75列），进度条更精细（15段），适合宽屏显示器。
 
 ### 6. narrow — 窄栏布局
 ```bash
 bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh preset narrow
 ```
-缩窄猫娘区（50%），适合竖向分割的窄屏场景。
+缩窄猫娘区（pane0 50列），适合竖向分割的窄屏场景。
 
 ---
 
@@ -161,11 +159,11 @@ bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh preset nar
 
 ```bash
 # 1. 查看当前布局配置
-bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh get LAYOUT_LEFT_RATIO
-# → 输出: 0.62
+bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh get LAYOUT_P0_COLS
+# → 输出: 60
 
 # 2. 加宽到 0.72
-bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set LAYOUT_LEFT_RATIO 0.72
+bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh set LAYOUT_P0_COLS 75
 
 # 3. 重启仪表盘生效
 bash $PROJECT/.claude/skills/catgirl-config/scripts/config-manager.sh restart
@@ -267,14 +265,12 @@ npx tweakcc --apply
 
 | 键名 | 类型 | 说明 |
 |------|:----:|------|
-| `TEXT_FRAME_W` | 数字 | 文本帧宽度，如 `80` |
-| `TEXT_FRAME_H` | 数字 | 文本帧高度，如 `40` |
-| `LAYOUT_LEFT_RATIO` | 小数 | 左栏比例，如 `0.62` |
-| `LAYOUT_MIN_LEFT` | 数字 | 左栏最小宽，如 `60` |
-| `LAYOUT_MAX_LEFT` | 数字 | 左栏最大宽，如 `90` |
-| `LAYOUT_MIN_RIGHT` | 数字 | 右栏最小宽，如 `30` |
-| `LAYOUT_MAX_LINES` | 数字 | 最大行数，如 `0` |
-| `LAYOUT_SAFE_PAD` | 数字 | 安全边距，如 `0` |
+| `TEXT_FRAME_W` | 数字 | Braille 帧宽度，如 `57` |
+| `TEXT_FRAME_H` | 数字 | Braille 帧高度，如 `17` |
+| `LAYOUT_TOP_ROWS` | 数字 | 顶栏固定行高，如 `19` |
+| `LAYOUT_P0_COLS` | 数字 | pane0 固定列宽，如 `60` |
+| `LAYOUT_MIN_LEFT` | 数字 | 左栏最小宽兜底，如 `30` |
+| `LAYOUT_MIN_RIGHT` | 数字 | 右栏最小宽兜底，如 `60` |
 | `WIDGET_ORDER` | 字符串 | 组件顺序，如 `"cpu mem state gitclock"` |
 | `BAR_TOTAL` | 数字 | 进度条分段数，如 `10` |
 | `BAR_FILL` | 字符 | 进度条已用，如 `█` |

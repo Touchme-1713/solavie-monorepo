@@ -104,14 +104,14 @@ write_config() {
         TEXT_FRAME_H)
             sed -i '' "s/^TEXT_FRAME_H=[0-9]*/TEXT_FRAME_H=${value}/" "$file"
             ;;
-        LAYOUT_LEFT_RATIO)
-            sed -i '' "s/^LAYOUT_LEFT_RATIO=[0-9.]*/LAYOUT_LEFT_RATIO=${value}/" "$file"
+        LAYOUT_TOP_ROWS)
+            sed -i '' "s/^LAYOUT_TOP_ROWS=[0-9]*/LAYOUT_TOP_ROWS=${value}/" "$file"
+            ;;
+        LAYOUT_P0_COLS)
+            sed -i '' "s/^LAYOUT_P0_COLS=[0-9]*/LAYOUT_P0_COLS=${value}/" "$file"
             ;;
         LAYOUT_MIN_LEFT)
             sed -i '' "s/^LAYOUT_MIN_LEFT=[0-9]*/LAYOUT_MIN_LEFT=${value}/" "$file"
-            ;;
-        LAYOUT_MAX_LEFT)
-            sed -i '' "s/^LAYOUT_MAX_LEFT=[0-9]*/LAYOUT_MAX_LEFT=${value}/" "$file"
             ;;
         LAYOUT_MIN_RIGHT)
             sed -i '' "s/^LAYOUT_MIN_RIGHT=[0-9]*/LAYOUT_MIN_RIGHT=${value}/" "$file"
@@ -121,8 +121,8 @@ write_config() {
             ;;
         *)
             echo -e "${RED}✗ 未知配置项: ${key}${NC}"
-            echo -e "  可用配置项: TEXT_FRAME_W TEXT_FRAME_H LAYOUT_LEFT_RATIO"
-            echo -e "             LAYOUT_MIN_LEFT LAYOUT_MAX_LEFT LAYOUT_MIN_RIGHT"
+            echo -e "  可用配置项: TEXT_FRAME_W TEXT_FRAME_H LAYOUT_TOP_ROWS"
+            echo -e "             LAYOUT_P0_COLS LAYOUT_MIN_LEFT LAYOUT_MIN_RIGHT"
             echo -e "             WIDGET_ORDER BAR_TOTAL BAR_FILL BAR_EMPTY POLL_INTERVAL"
             return 1
             ;;
@@ -179,9 +179,8 @@ apply_preset() {
 
     case "$preset" in
         default|normal)
-            write_config "LAYOUT_LEFT_RATIO" "0.62"
-            write_config "LAYOUT_MIN_LEFT" "60"
-            write_config "LAYOUT_MAX_LEFT" "90"
+            write_config "LAYOUT_TOP_ROWS" "19"
+            write_config "LAYOUT_P0_COLS" "60"
             write_config "BAR_TOTAL" "10"
             write_config "POLL_INTERVAL" "0.3"
             echo -e "${GREEN}✓ 已应用默认布局预设${NC}"
@@ -199,16 +198,13 @@ apply_preset() {
             echo -e "${GREEN}✓ 已应用极简布局${NC}"
             ;;
         wide|宽屏)
-            write_config "LAYOUT_LEFT_RATIO" "0.72"
-            write_config "LAYOUT_MAX_LEFT" "110"
+            write_config "LAYOUT_P0_COLS" "75"
             write_config "BAR_TOTAL" "15"
-            echo -e "${GREEN}✓ 已应用宽屏布局${NC}"
+            echo -e "${GREEN}✓ 已应用宽屏布局（pane0 固定75列）${NC}"
             ;;
         narrow|窄栏)
-            write_config "LAYOUT_LEFT_RATIO" "0.50"
-            write_config "LAYOUT_MIN_LEFT" "40"
-            write_config "LAYOUT_MAX_LEFT" "65"
-            echo -e "${GREEN}✓ 已应用窄栏布局${NC}"
+            write_config "LAYOUT_P0_COLS" "50"
+            echo -e "${GREEN}✓ 已应用窄栏布局（pane0 固定50列）${NC}"
             ;;
         *)
             echo -e "${RED}✗ 未知预设: ${preset}${NC}"
@@ -295,12 +291,10 @@ list_all() {
     echo ""
 
     echo -e "${BOLD}── 布局配置 ──${NC}"
-    echo "  LAYOUT_LEFT_RATIO = $(read_config_val LAYOUT_LEFT_RATIO)"
+    echo "  LAYOUT_TOP_ROWS   = $(read_config_val LAYOUT_TOP_ROWS)"
+    echo "  LAYOUT_P0_COLS    = $(read_config_val LAYOUT_P0_COLS)"
     echo "  LAYOUT_MIN_LEFT   = $(read_config_val LAYOUT_MIN_LEFT)"
-    echo "  LAYOUT_MAX_LEFT   = $(read_config_val LAYOUT_MAX_LEFT)"
     echo "  LAYOUT_MIN_RIGHT  = $(read_config_val LAYOUT_MIN_RIGHT)"
-    echo "  LAYOUT_MAX_LINES  = $(read_config_val LAYOUT_MAX_LINES)"
-    echo "  LAYOUT_SAFE_PAD   = $(read_config_val LAYOUT_SAFE_PAD)"
     echo "  WIDGET_ORDER      = \"$(read_config_val WIDGET_ORDER)\""
     echo ""
 
@@ -329,10 +323,9 @@ case "${1:-help}" in
     get)
         if [ -z "$2" ]; then
             echo -e "${YELLOW}用法: $0 get <配置项>${NC}"
-            echo "可用配置项: TEXT_FRAME_W TEXT_FRAME_H LAYOUT_LEFT_RATIO"
-            echo "          LAYOUT_MIN_LEFT LAYOUT_MAX_LEFT LAYOUT_MIN_RIGHT"
-            echo "          LAYOUT_MAX_LINES LAYOUT_SAFE_PAD WIDGET_ORDER"
-            echo "          BAR_TOTAL BAR_FILL BAR_EMPTY POLL_INTERVAL"
+            echo "可用配置项: TEXT_FRAME_W TEXT_FRAME_H LAYOUT_TOP_ROWS"
+            echo "          LAYOUT_P0_COLS LAYOUT_MIN_LEFT LAYOUT_MIN_RIGHT"
+            echo "          WIDGET_ORDER BAR_TOTAL BAR_FILL BAR_EMPTY POLL_INTERVAL"
             echo "          STATE_SIGNAL_FILE DEFAULT_STATE"
         else
             read_config_val "$2"
@@ -382,7 +375,7 @@ case "${1:-help}" in
         echo "  $(basename "$0") help             显示帮助"
         echo ""
         echo -e "${BOLD}可用预设:${NC}"
-        echo "  default  → 标准布局 (62%/60/90, 10段)"
+        echo "  default  → 标准布局 (顶栏19行/pane0 60列, 10段)"
         echo "  relaxed  → 慢速省电 (更长检测间隔)"
         echo "  fast     → 快速响应 (更短检测间隔)"
         echo "  minimal  → 极简进度条 (5段)"

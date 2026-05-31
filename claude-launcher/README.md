@@ -99,11 +99,12 @@ npx tweakcc --apply
 
 | 配置项 | 默认值 | 说明 |
 |--------|--------|------|
-| `TEXT_FRAME_W` | 80 | 文本像素帧宽度（字符数） |
-| `TEXT_FRAME_H` | 40 | 文本像素帧高度（行数） |
-| `LAYOUT_LEFT_RATIO` | 0.62 | 左栏（猫娘区）占比 |
-| `LAYOUT_MIN_LEFT` | 60 | 左栏最小宽度 |
-| `LAYOUT_MAX_LEFT` | 90 | 左栏最大宽度 |
+| `TEXT_FRAME_W` | 57 | Braille 像素帧宽度（字符数） |
+| `TEXT_FRAME_H` | 17 | Braille 像素帧高度（行数） |
+| `LAYOUT_TOP_ROWS` | 19 | 顶栏固定行高 |
+| `LAYOUT_P0_COLS` | 60 | pane0（像素帧）固定列宽 |
+| `LAYOUT_MIN_LEFT` | 30 | 左栏最小宽度 |
+| `LAYOUT_MIN_RIGHT` | 60 | 右栏最小宽度 |
 | `WIDGET_ORDER` | cpu mem state gitclock | 右侧监控组件顺序 |
 | `BAR_TOTAL` | 10 | 进度条总段数 |
 | `POLL_INTERVAL` | 0.3 | 状态检测间隔（秒） |

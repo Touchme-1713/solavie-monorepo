@@ -8,9 +8,9 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FRAME_DIR="$PROJECT_ROOT/dashboard/frames"
 
 # ── 像素帧尺寸 ──────────────────────────────────────────────────────
-# Master 手绘的文本像素帧尺寸（字符数：宽×高）
-TEXT_FRAME_W=150
-TEXT_FRAME_H=75
+# Master 手绘的 Braille 像素帧尺寸（字符数：宽×高）
+TEXT_FRAME_W=57
+TEXT_FRAME_H=17
 
 # ── 仪表盘布局 — 可调参数 ──────────────────────────────────────
 # 通过这两个参数可快速调试窗格布局，改完重启仪表盘即可喵~
