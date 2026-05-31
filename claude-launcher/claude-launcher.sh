@@ -58,7 +58,7 @@ chmod +x "$CATGIRL_SCRIPT" "$MONITOR_SCRIPT" 2>/dev/null || true
 echo -e "  ${GREEN}✦ 启动 tmux 会话...${NC}"
 
 # ── 动态计算布局 ──────────────────────────────────────────────────
-# 加载配置（两个布局参数：LAYOUT_BOTTOM_PCT, LAYOUT_P0_PCT）
+# 加载配置（布局参数：LAYOUT_TOP_ROWS, LAYOUT_P0_COLS）
 source "$SCRIPT_DIR/dashboard/config.sh" >/dev/null 2>&1 || true
 
 # 获取终端行列数
@@ -66,28 +66,26 @@ read -r term_h term_w <<< "$(stty size 2>/dev/null)"
 term_w=${term_w:-120}
 term_h=${term_h:-40}
 
-# 竖直分割：pane2（Claude Code）垂直占比由 config.sh 控制
-bot_pct="${LAYOUT_BOTTOM_PCT:-66}"
-bot_rows=$((term_h * bot_pct / 100))
-top_rows=$((term_h - bot_rows))
-# 防止顶栏被挤没（超小终端兜底）
-[ "$top_rows" -lt 6 ] && top_rows=6 && bot_rows=$((term_h - 6))
+# 竖直分割：顶栏固定行高（像素画适配），pane2 自适应剩余空间
+top_rows="${LAYOUT_TOP_ROWS:-19}"
+bot_rows=$((term_h - top_rows))
+# 防止底栏被挤没（超小终端兜底）
+[ "$bot_rows" -lt 10 ] && bot_rows=10 && top_rows=$((term_h - 10))
+bot_pct=$((bot_rows * 100 / term_h))
 
-# 水平分割（顶栏内部）：pane0 按 LAYOUT_P0_PCT% 分配，pane1 自适应填满
-p0_pct="${LAYOUT_P0_PCT:-62}"
-p0_cols=$((term_w * p0_pct / 100))
+# 水平分割（顶栏内部）：pane0 按 LAYOUT_P0_COLS 固定宽度，pane1 自适应填满
+p0_cols="${LAYOUT_P0_COLS:-60}"
 [ "$p0_cols" -lt "$LAYOUT_MIN_LEFT" ] && p0_cols=$LAYOUT_MIN_LEFT
 right_cols=$((term_w - p0_cols))
 [ "$right_cols" -lt "$LAYOUT_MIN_RIGHT" ] && right_cols=$LAYOUT_MIN_RIGHT
 right_pct=$((right_cols * 100 / term_w))
 
-echo -e "  ${GREEN}  ○ 顶栏 ${top_rows}行 × pane0 ${p0_cols}列 (${p0_pct}%) | 底栏 ${bot_rows}行 (${bot_pct}%)${NC}"
+echo -e "  ${GREEN}  ○ 顶栏 ${top_rows}行 × pane0 ${p0_cols}列 | 底栏 ${bot_rows}行 (${bot_pct}%)${NC}"
 
 # 创建后台会话
 tmux new-session -d -s "$SESSION_NAME" -n claude -c "$SCRIPT_DIR"
 
-# 第1步：竖直分割 — 顶栏(pane0+pane1 仪表盘 ~1/3) / 底栏(pane2 Claude Code ~2/3)
-#   底栏固定 66%，顶栏自适应 34%（猫娘像素帧自动适配高度）
+# 第1步：竖直分割 — 顶栏(pane0+pane1 仪表盘 固定行高) / 底栏(pane2 Claude Code 自适应)
 tmux split-window -v -p $bot_pct
 
 # 第2步：顶栏水平分割 — 左(pane0 文本帧) / 右(pane1 自适应填满)
@@ -97,10 +95,10 @@ tmux split-window -h -p $right_pct
 # 对调 pane 1 和 pane 2 的位置，让编号按自然顺序排列
 tmux swap-pane -d -s 1 -t 2
 
-# 布局（3 个原生 tmux 窗格，~1:2 上下比）:
-#   pane 0 = 顶左 → 🐱 猫娘像素帧（${p0_cols}ch × ${top_rows}行）
+# 布局（3 个原生 tmux 窗格）:
+#   pane 0 = 顶左 → 🐱 猫娘像素帧（固定 ${p0_cols}列 × ${top_rows}行）
 #   pane 1 = 顶右 → 📊 系统监控（自适应填满）
-#   pane 2 = 底   → 💬 Claude Code（全宽 ${bot_rows} 行 ≈ 66%）
+#   pane 2 = 底   → 💬 Claude Code（全宽 ${bot_rows} 行）
 
 # 发送启动命令
 tmux send-keys -t "$SESSION_NAME:claude.0" "bash '$CATGIRL_SCRIPT'" Enter
