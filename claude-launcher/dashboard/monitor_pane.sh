@@ -78,7 +78,42 @@ get_mem_usage() {
 
 # ── Token 统计 ────────────────────────────────────────────────────────
 
-TOKEN_STATE_FILE="/tmp/claude-catgirl-tokenrate"
+# ── 会话计时 ──────────────────────────────────────────────────────
+SESSION_START_FILE="/tmp/claude-catgirl-session-start"
+
+init_session_timer() {
+    date +%s > "$SESSION_START_FILE"
+}
+
+get_elapsed_time() {
+    local start now diff
+    if [ -f "$SESSION_START_FILE" ]; then
+        start=$(cat "$SESSION_START_FILE")
+        now=$(date +%s)
+        diff=$((now - start))
+        printf '%dm' $((diff / 60))
+    else
+        echo "0m"
+    fi
+}
+
+# ── Git 信息 ────────────────────────────────────────────────────
+
+get_git_branch() {
+    git rev-parse --abbrev-ref HEAD 2>/dev/null || echo ""
+}
+
+get_git_modified() {
+    local n
+    n=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+    [ "$n" -gt 0 ] && echo "✚${n}" || echo ""
+}
+
+get_git_last_commit() {
+    git log --oneline -1 2>/dev/null || echo ""
+}
+
+# ── Token 统计 ────────────────────────────────────────────────────────
 
 get_session_jsonl() {
     local session_file sid cwd
@@ -108,21 +143,14 @@ get_total_output_tokens() {
     fi
 }
 
-get_token_rate() {
-    local total_now
-    total_now=$(get_total_output_tokens) || total_now=0
-    local now_s; now_s=$(date +%s)
-    local prev_total=0 prev_time=0
-    [ -f "$TOKEN_STATE_FILE" ] && read -r prev_total prev_time < "$TOKEN_STATE_FILE" 2>/dev/null || true
-    echo "$total_now $now_s" > "$TOKEN_STATE_FILE"
-    local rate=0
-    if [ "$prev_total" -gt 0 ] && [ "$prev_time" -gt 0 ]; then
-        local delta_t=$((now_s - prev_time))
-        local delta_tok=$((total_now - prev_total))
-        [ "$delta_t" -ge 1 ] && [ "$delta_tok" -ge 0 ] && \
-            rate=$(echo "scale=1; $delta_tok / $delta_t" | bc 2>/dev/null || echo "0")
+get_last_output_tokens() {
+    local jsonl_file
+    jsonl_file=$(get_session_jsonl) || { echo "0"; return; }
+    if command -v jq &>/dev/null; then
+        jq -s 'last | .message.usage.output_tokens // 0' "$jsonl_file" 2>/dev/null || echo "0"
+    else
+        grep -o '"output_tokens":[0-9]*' "$jsonl_file" 2>/dev/null | tail -1 | cut -d: -f2 || echo "0"
     fi
-    echo "$rate"
 }
 
 format_number() {
@@ -143,56 +171,76 @@ make_bar() {
 }
 
 state_emoji() {
-    case "$1" in thinking) echo "🤔" ;; working)  echo "🔧" ;; waiting)  echo "⏳" ;; idle)     echo "💤" ;; *) echo "❓" ;; esac
+    case "$1" in thinking) echo "🤔" ;; working)  echo "👩‍💻" ;; waiting)  echo "⏳" ;; idle)     echo "💤" ;; *) echo "❓" ;; esac
 }
 
 state_text() {
     case "$1" in thinking) echo "思考中..." ;; working)  echo "工作中..." ;; waiting)  echo "等待确认" ;; idle)     echo "待机中..." ;; *) echo "未知状态" ;; esac
 }
 
-# ── 表格渲染 ──────────────────────────────────────────────────────────
+# ── 简约状态栏渲染 ──────────────────────────────────────────────────
 
-render_table() {
+render_minimal() {
     local state="$1"
-    local cpu mem total_output token_rate
+    local cpu mem total_output last_output
     cpu=$(get_cpu_usage)
     mem=$(get_mem_usage)
     total_output=$(get_total_output_tokens)
-    token_rate=$(get_token_rate)
+    last_output=$(get_last_output_tokens)
 
-    local cpu_val="${cpu}%"
-    local mem_val="${mem}%"
-    local sta_val="$(state_text "$state")"
-    local token_val="$(format_number "$total_output") token  ${token_rate} t/s"
-
-    # ── 窗格尺寸 ──
     local pane_w pane_h
     read -r pane_h pane_w <<< "$(stty size 2>/dev/null)"
     [ -z "$pane_w" ] || [ "$pane_w" -lt 20 ] && pane_w=50
     [ -z "$pane_h" ] || [ "$pane_h" -lt 5 ] && pane_h=15
 
-    # 固定列宽：指标(6) 状态(10) CPU(5) MEM(5)，token列自适应
-    local col5=$((pane_w - 42))
-    [ "$col5" -lt 10 ] && col5=10
+    # ── 数据准备 ──
+    local cpu_bar mem_bar
+    cpu_bar=$(make_bar "$cpu")
+    mem_bar=$(make_bar "$mem")
 
-    # ── 构建各段分隔线 ──
-    printf -v b1 '%*s' 8 '';  b1=${b1// /─}
-    printf -v b2 '%*s' 12 ''; b2=${b2// /─}
-    printf -v b3 '%*s' 7 '';  b3=${b3// /─}
-    printf -v b4 '%*s' 7 '';  b4=${b4// /─}
-    printf -v b5 '%*s' $((col5+2)) ''; b5=${b5// /─}
+    local state_ico state_txt
+    state_ico=$(state_emoji "$state")
+    state_txt=$(state_text "$state")
 
-    # ── 渲染转置表格（2行 × N列） ──
+    local token_str
+    token_str="$(format_number "$total_output") tok  ← 上轮 +$(format_number "$last_output")"
+
+    local branch modified last_commit elapsed
+    branch=$(get_git_branch)
+    modified=$(get_git_modified)
+    last_commit=$(get_git_last_commit)
+    elapsed=$(get_elapsed_time)
+
+    # ── 颜色 ──
+    local RST='\033[0m'   CYAN='\033[36m'   PURPLE='\033[35m'
+    local YELLOW='\033[33m'   BLUE='\033[34m'   GRAY='\033[90m'
+
     clear
 
-    printf '%s%s%s%s%s%s%s%s%s%s%s\n' '┌' "$b1" '┬' "$b2" '┬' "$b3" '┬' "$b4" '┬' "$b5" '┐'
-    printf '│ %-6s │ %-10s │ %-5s │ %-5s │ %-*s │\n' '指标'  '状态'  'CPU'  'MEM'  "$col5" 'token用量统计'
-    printf '%s%s%s%s%s%s%s%s%s%s%s\n' '├' "$b1" '┼' "$b2" '┼' "$b3" '┼' "$b4" '┼' "$b5" '┤'
-    printf '│ %-6s │ %-10s │ %-5s │ %-5s │ %-*s │\n' '数值'  "$sta_val"  "$cpu_val"  "$mem_val"  "$col5" "$token_val"
-    printf '%s%s%s%s%s%s%s%s%s%s%s\n' '└' "$b1" '┴' "$b2" '┴' "$b3" '┴' "$b4" '┴' "$b5" '┘'
+    # 第 1 行：CPU + MEM
+    printf "%b💻 CPU %s %s%%%b   %b💾 MEM %s %s%%%b\n" \
+        "$CYAN" "$cpu_bar" "$cpu" "$RST" \
+        "$PURPLE" "$mem_bar" "$mem" "$RST"
+
+    # 第 2 行：状态 + Token
+    printf "%b%s %s%b   %b📊 %s%b\n" \
+        "$YELLOW" "$state_ico" "$state_txt" "$RST" \
+        "$BLUE" "$token_str" "$RST"
+
+    # 分隔线
+    printf -v sep '%*s' "$pane_w" ''; sep=${sep// /─}
+    printf "%b%s%b\n" "$GRAY" "$sep" "$RST"
+
+    # 第 4 行：Git + 会话时长
+    local info_line=""
+    [ -n "$branch" ] && info_line="🌱 ${branch}"
+    [ -n "$modified" ] && info_line="${info_line} ${modified}"
+    [ -n "$last_commit" ] && info_line="${info_line}   📝 ${last_commit}"
+    info_line="${info_line}   ⏱ ${elapsed}"
+    printf "%b%s%b\n" "$GRAY" "$info_line" "$RST"
 
     # ── 填充剩余行 ──
-    local used_rows=5
+    local used_rows=4
     for ((i=used_rows; i<pane_h; i++)); do printf '\n'; done
 }
 
@@ -225,7 +273,7 @@ greeting() {
 
 cleanup() {
     tput cnorm 2>/dev/null || true
-    rm -f "$TOKEN_STATE_FILE" 2>/dev/null || true
+    rm -f "$SESSION_START_FILE" 2>/dev/null || true
     clear
     exit 0
 }
@@ -237,6 +285,7 @@ main_loop() {
     local state="$DEFAULT_STATE"
     local prev_state=""
 
+    init_session_timer
     greeting
 
     while true; do
@@ -244,7 +293,7 @@ main_loop() {
         new_state=$(detect_state)
         [ "$new_state" != "$state" ] && state="$new_state"
 
-        render_table "$state"
+        render_minimal "$state"
         sleep 1
     done
 }
