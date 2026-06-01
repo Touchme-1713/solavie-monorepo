@@ -41,19 +41,21 @@ get_active_interface() {
 # ── 网速（全局变量存上一轮采样） ──────────────────────────────────────────
 
 PREV_NET_IN=0; PREV_NET_OUT=0; PREV_NET_TIME=0
+NET_SPEED_RESULT="0 0"
 
 get_net_speed() {
     local iface
     iface=$(get_active_interface)
-    [ -z "$iface" ] && { echo "0 0"; return; }
+    [ -z "$iface" ] && { NET_SPEED_RESULT="0 0"; return; }
 
     local now in_bytes out_bytes
     now=$(date +%s)
-    read -r in_bytes out_bytes <<< "$(netstat -ib -I "$iface" 2>/dev/null | tail -1 | awk '{print $(NF-1), $NF}')"
+    # macOS netstat: Ibytes=第7列, Obytes=第10列；取 Link 行避免地址行的 "-" 列
+    read -r in_bytes out_bytes <<< "$(netstat -ib -I "$iface" 2>/dev/null | awk '/<Link/ {print $7, $10}')"
 
     if [ "$PREV_NET_TIME" -eq 0 ] || [ "$PREV_NET_IN" -eq 0 ]; then
         PREV_NET_IN=$in_bytes; PREV_NET_OUT=$out_bytes; PREV_NET_TIME=$now
-        echo "0 0"; return
+        NET_SPEED_RESULT="0 0"; return
     fi
 
     local elapsed=$((now - PREV_NET_TIME)); [ "$elapsed" -lt 1 ] && elapsed=1
@@ -61,7 +63,7 @@ get_net_speed() {
     local out_speed=$(( (out_bytes - PREV_NET_OUT) / elapsed ))
 
     PREV_NET_IN=$in_bytes; PREV_NET_OUT=$out_bytes; PREV_NET_TIME=$now
-    echo "$in_speed $out_speed"
+    NET_SPEED_RESULT="$in_speed $out_speed"
 }
 
 # ── 会话计时 ───────────────────────────────────────────────────────────────
@@ -188,7 +190,8 @@ render_mac_status() {
 
     # 网速
     local net_speed in_speed out_speed in_fmt out_fmt
-    net_speed=$(get_net_speed)
+    get_net_speed          # 用全局变量传结果，避免 $() 子 shell 丢失 PREV_NET_*
+    net_speed="$NET_SPEED_RESULT"
     in_speed=$(echo "$net_speed" | awk '{print $1}')
     out_speed=$(echo "$net_speed" | awk '{print $2}')
     in_fmt=$(format_speed "$in_speed")
