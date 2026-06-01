@@ -277,8 +277,11 @@ sys.stdout.write(s + ' ' * pad)
 
     # 第1行：💻 CPU | 💾 MEM | 👩‍💻 状态 | ⏱ 计时
     local item1 item2 item3 item4
-    item1="💻 CPU ${cpu_bar} ${cpu}%"
-    item2="💾 MEM ${mem_bar} ${mem}%"
+    # 百分比右对齐固定3字符宽，确保数字不随进度条移动
+    pct1="$(printf '%3s' "${cpu}%")"
+    pct2="$(printf '%3s' "${mem}%")"
+    item1="💻 CPU ${cpu_bar} ${pct1}"
+    item2="💾 MEM ${mem_bar} ${pct2}"
     item3="${state_ico} ${state_txt}"
     item4="⏱ ${elapsed}"
 
