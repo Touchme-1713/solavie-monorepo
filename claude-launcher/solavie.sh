@@ -106,8 +106,15 @@ tmux set-option -t "$SESSION_NAME" pane-border-status top
 tmux set-option -t "$SESSION_NAME" pane-border-format " #{pane_index} "
 tmux select-pane -t "$SESSION_NAME:claude.0" -T "🐱 猫娘动画"
 tmux select-pane -t "$SESSION_NAME:claude.1" -T "📊 系统监控"
-tmux select-pane -t "$SESSION_NAME:claude.2" -T "💬 Claude Code"
+tmux select-pane -t "$SESSION_NAME:claude.2" -T "💬 Claude Code [Alt+m 复制]"
 tmux set-option -t "$SESSION_NAME" mouse on            # 启用鼠标支持：悬停/翻页时滚轮随窗格
+
+# ── 复制模式切换 ─────────────────────────────────────────────
+# Alt+m: 切换鼠标模式，方便选中复制文本
+tmux bind -n M-m run 'tmux set-option -t "$(tmux display -p "#{session_name}")" mouse \; display "Mouse: #{?mouse,ON,OFF}"'
+
+# 进入时在 pane2 提示快捷键
+tmux send-keys -t "$SESSION_NAME:claude.2" "  🖱️ Alt+m 切换鼠标模式 · 选完文字再按一次恢复" Enter
 
 # 焦点默认给 Claude 窗格（底栏），触控板双指滑动即可浏览对话历史
 tmux select-pane -t "$SESSION_NAME:claude.2"
