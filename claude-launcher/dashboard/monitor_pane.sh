@@ -209,7 +209,7 @@ render_minimal() {
     local pane_w pane_h
     read -r pane_h pane_w <<< "$(stty size 2>/dev/null)"
     [ -z "$pane_w" ] || [ "$pane_w" -lt 20 ] && pane_w=50
-    [ -z "$pane_h" ] || [ "$pane_h" -lt 5 ] && pane_h=15
+    [ -z "$pane_h" ] || [ "$pane_h" -lt 2 ] && pane_h=2
 
     # ── 数据准备 ──
     local cpu_bar mem_bar
@@ -235,36 +235,33 @@ render_minimal() {
     local RST='\033[0m'   CYAN='\033[36m'   PURPLE='\033[35m'
     local YELLOW='\033[33m'   BLUE='\033[34m'   GRAY='\033[90m'
 
-    # ── 批量构建输出，避免 \033[2J 清屏与写内容之间的竞态 ──
+    # ── 批量构建输出（2行紧凑版，以 emoji 为参考对齐） ──
     # 回行首 + 清光标到末尾（\033[H\033[J），然后逐行写，一次性输出
-    local sep_line info_line out
+    local out
 
-    printf -v sep_line '%*s' "$pane_w" ''; sep_line=${sep_line// /-}
-
-    info_line=""
-    [ -n "$branch" ] && info_line="🌱 ${branch}"
-    [ -n "$modified" ] && info_line="${info_line} ${modified}"
-    [ -n "$last_commit" ] && info_line="${info_line}   📝 ${last_commit}"
-    info_line="${info_line}   ⏱ ${elapsed}"
-
-    # 一次性组装全部输出（\033[H 回家 + \033[J 清到底，然后逐行写）
+    # 第1行：💻 CPU | 💾 MEM | 状态 | ⏱ 计时
     printf -v out \
-        '\033[H\033[J%b💻 CPU %s %s%%   %b💾 MEM %s %s%%%b\n'\
-'%b%s %s   %b📊 %s%b\n'\
-'%b%s%b\n'\
-'%b%s%b\n'\
-'%b%s%b' \
+        '\033[H\033[J%b💻 CPU %s %s%%   %b💾 MEM %s %s%%   %b%s %s   %b⏱ %s%b\n' \
         "$CYAN" "$cpu_bar" "$cpu" \
-        "$PURPLE" "$mem_bar" "$mem" "$RST" \
+        "$PURPLE" "$mem_bar" "$mem" \
         "$YELLOW" "$state_ico" "$state_txt" \
-        "$BLUE" "$token_str" "$RST" \
-        "$GRAY" "$remote_status" "$RST" \
-        "$GRAY" "$sep_line" "$RST" \
-        "$GRAY" "$info_line" "$RST"
+        "$GRAY" "$elapsed" "$RST"
+
+    # 第2行：📊 Token | 🌐 网络 | 🌱 Git
+    local line2
+    printf -v line2 '%b📊 %s' "$BLUE" "$token_str"
+    printf -v line2 '%s   %b%s' "$line2" "$GRAY" "$remote_status"
+    if [ -n "$branch" ]; then
+        printf -v line2 '%s   %b🌱 %s %s' "$line2" "$GRAY" "$branch" "$modified"
+    fi
+    if [ -n "$last_commit" ]; then
+        printf -v line2 '%s   %b📝 %s' "$line2" "$GRAY" "$last_commit"
+    fi
+    printf -v line2 '%s%b' "$line2" "$RST"
+    out+="$line2"
 
     # ── 填充剩余行 ──
-    local used_rows=5
-    for ((i=used_rows; i<pane_h; i++)); do out+=$'\n'; done
+    for ((i=2; i<pane_h; i++)); do out+=$'\n'; done
 
     printf '%s' "$out"
 }
