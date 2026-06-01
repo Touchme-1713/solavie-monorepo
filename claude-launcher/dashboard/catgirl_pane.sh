@@ -66,18 +66,14 @@ render_frame() {
     local state="$1"
     local txt; txt="$FRAME_DIR/$state/frame.txt"
 
-    # ── 底部页脚信息 ──
-    local footer="🎀 Solavie ${SOLAVIE_DISPLAY_VERSION}  🤖 ${LLM_SERVER_LABEL}"
-
     # ── 有文本帧 → 在窗格中适配显示 Master 手绘像素画 ──
     if [ -f "$txt" ]; then
         clear
         local pane_h pane_w
         read -r pane_h pane_w <<< "$(stty size 2>/dev/null)"
-        [ -z "$pane_h" ] || [ "$pane_h" -lt 6 ] && pane_h=25  # 留 1 行给页脚
+        [ -z "$pane_h" ] || [ "$pane_h" -lt 5 ] && pane_h=24
         [ -z "$pane_w" ] || [ "$pane_w" -lt 10 ] && pane_w=80
 
-        local avail_h=$((pane_h - 1))  # 底部一行给页脚
         local total_lines
         total_lines=$(wc -l < "$txt" 2>/dev/null | tr -d ' ')
         [ -z "$total_lines" ] || [ "$total_lines" -eq 0 ] && total_lines=40
@@ -105,26 +101,17 @@ render_frame() {
             " "$pane_w"
         }
 
-        local printed=0
-        if [ "$total_lines" -le "$avail_h" ]; then
+        if [ "$total_lines" -le "$pane_h" ]; then
             # 帧完全放得下 → 垂直居中 + 水平居中裁剪
-            local pad_top=$(((avail_h - total_lines) / 2))
+            local pad_top=$(((pane_h - total_lines) / 2))
             [ "$pad_top" -lt 0 ] && pad_top=0
             for ((i=0; i<pad_top; i++)); do echo; done
             cat "$txt" | crop_horiz
-            printed=$((pad_top + total_lines))
         else
             # 帧比窗格高 → 垂直居中裁剪 + 水平居中裁剪
-            local offset=$(((total_lines - avail_h) / 2))
-            tail -n "+$((offset + 1))" "$txt" | head -n "$avail_h" | crop_horiz
-            printed=$avail_h
+            local offset=$(((total_lines - pane_h) / 2))
+            tail -n "+$((offset + 1))" "$txt" | head -n "$pane_h" | crop_horiz
         fi
-
-        # 填充到页脚前一行
-        for ((i=printed; i<avail_h; i++)); do echo; done
-        # ── 底部页脚 ──
-        echo -e "${footer}"
-
         return
     fi
 
@@ -132,11 +119,6 @@ render_frame() {
     local emoji; emoji=$(state_emoji "$state")
     local text; text=$(state_text "$state")
     clear
-    local pane_h pane_w
-    read -r pane_h pane_w <<< "$(stty size 2>/dev/null)"
-    [ -z "$pane_h" ] || [ "$pane_h" -lt 6 ] && pane_h=25
-    [ -z "$pane_w" ] || [ "$pane_w" -lt 10 ] && pane_w=80
-    local avail_h=$((pane_h - 1))
     echo ""
     echo ""
     echo "     🐱 小索仪表盘"
@@ -147,9 +129,6 @@ render_frame() {
     echo "     将 frame.txt"
     echo "     放入 frames/${state}/"
     echo "     即可显示像素画"
-    for ((i=10; i<avail_h; i++)); do echo; done
-    # ── 底部页脚 ──
-    echo -e "${footer}"
 }
 
 # ── 主循环 ──────────────────────────────────────────────────────────

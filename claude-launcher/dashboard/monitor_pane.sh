@@ -268,68 +268,60 @@ render_minimal() {
     state_txt=$(state_text "$state")
 
     local token_str
-    token_str="$(format_number "$total_output") tok  ← 上轮 +$(format_number "$last_output")"
+    token_str="$(format_number "$total_output")tok"
 
     local branch modified elapsed
     branch=$(get_git_branch)
     modified=$(get_git_modified)
     elapsed=$(get_elapsed_time)
-    local term_status nas_mount
+    local term_status
     term_status=$(get_terminal_info)
-    nas_mount=$(get_nas_mount)
 
     # ── 颜色 ──
     local RST='\033[0m'   CYAN='\033[36m'   PURPLE='\033[35m'
     local YELLOW='\033[33m'   BLUE='\033[34m'   GRAY='\033[90m'
 
-    # ── 批量构建输出（2行紧凑版，每项固定宽度对齐） ──
+    # ── 批量构建输出（2行4列紧凑版，每项固定宽度对齐） ──
     # 回行首 + 清光标到末尾（\033[H\033[J），然后逐行写，一次性输出
     local out
 
-    # 补齐辅助：用 Python 计算显示宽度，追加空格到目标宽度
+    # 补齐+截断辅助：用 Python 计算显示宽度，追加空格或截断到目标宽度
     # 每行4项，各间隔3空格：每项宽 = (pane_w - 9) / 4
     local item_w=$(( (pane_w - 9) / 4 ))
     [ "$item_w" -lt 15 ] && item_w=15
     pad_item() {
         local s="$1" w="$2"
         python3 -c "
-import sys
-s = sys.argv[1]
-w = int(sys.argv[2])
-# 显示宽度：区分 ASCII / 制表符号 / 方块元素 / emoji 和 CJK
-# ░█ (0x2500-0x25FF) 在终端中只占 1 列 ← (0x2190) 也是 1 列
-# 其余非 ASCII（emoji、中文等）占 2 列
-disp = 0
-i = 0
-while i < len(s):
-    cp = ord(s[i])
-    if cp == 0x200d:        # ZWJ 连接符，跳过它和下一个字符
-        i += 2
-        continue
-    if cp <= 0x7e:          # ASCII
-        disp += 1
-    elif 0x2190 <= cp <= 0x21ff:  # 箭头 ← 等 - 1 列
-        disp += 1
-    elif 0x2500 <= cp <= 0x25ff:  # 制表和方块元素 ░█▌ - 1 列
-        disp += 1
-    elif 0x2000 <= cp <= 0x27bf:  # 其他特殊符号 - 大部分1列
-        disp += 1
-    else:                           # emoji U+1Fxxx+, 中文 CJK - 2 列
-        disp += 2
-    i += 1
-pad = max(0, w - disp)
-sys.stdout.write(s + ' ' * pad)
-" "$s" "$w"
+	import sys
+	s = sys.argv[1]; w = int(sys.argv[2])
+	disp = 0
+	for ch in s:
+	    cp = ord(ch)
+	    if cp == 0x200d: continue
+	    if cp <= 0x7e or (0x2190 <= cp <= 0x27bf): disp += 1
+	    else: disp += 2
+	if disp <= w:
+	    sys.stdout.write(s + ' ' * (w - disp))
+	else:
+	    res = ''; d = 0
+	    for ch in s:
+	        cp = ord(ch)
+	        if cp == 0x200d: continue
+	        wdt = 1 if (cp <= 0x7e or 0x2190 <= cp <= 0x27bf) else 2
+	        if d + wdt + 1 > w:
+	            res += '…'; break
+	        res += ch; d += wdt
+	    sys.stdout.write(res)
+	" "$s" "$w"
     }
 
-    # 第1行：💻 CPU | 💾 MEM | 👩‍💻 状态 | ⏱ 计时
+    # 第1行：🎀 版本 | 💾 内存 | 💻 CPU | ⏱ 计时
     local item1 item2 item3 item4
-    # 百分比右对齐固定3字符宽，确保数字不随进度条移动
     pct1="$(printf '%3s' "${cpu}%")"
     pct2="$(printf '%3s' "${mem}%")"
-    item1="💻 CPU ${cpu_bar} ${pct1}"
+    item1="🎀 ${SOLAVIE_DISPLAY_VERSION}"
     item2="💾 MEM ${mem_bar} ${pct2}"
-    item3="${state_ico} ${state_txt}"
+    item3="💻 CPU ${cpu_bar} ${pct1}"
     item4="⏱ ${elapsed}"
 
     printf -v out \
@@ -339,14 +331,12 @@ sys.stdout.write(s + ' ' * pad)
         "$YELLOW" "$(pad_item "$item3" "$item_w")" \
         "$GRAY" "$(pad_item "$item4" "$item_w")" "$RST"
 
-    # 第2行：📊 Token | 💻 终端 | 📂 NAS挂载 或 🌱 Git
-    local line2=''
-    printf -v line2 '%s   %s' "$(pad_item "📊 ${token_str}" "$item_w")" "$(pad_item "$term_status" "$item_w")"
-    if [ -n "$nas_mount" ]; then
-        printf -v line2 '%s   %s' "$line2" "$(pad_item "$nas_mount" "$item_w")"
-    elif [ -n "$branch" ]; then
-        printf -v line2 '%s   %s' "$line2" "$(pad_item "🌱 ${branch} ${modified}" "$item_w")"
-    fi
+    # 第2行：🤖 模型 | 📊 Token | 💻 终端 | 🌱 Git
+    printf -v line2 '%s   %s   %s   %s' \
+        "$(pad_item "🤖 ${LLM_SERVER_LABEL}" "$item_w")" \
+        "$(pad_item "📊 ${token_str}" "$item_w")" \
+        "$(pad_item "$term_status" "$item_w")" \
+        "$(pad_item "🌱 ${branch} ${modified}" "$item_w")"
 
     out+="$line2"
 
