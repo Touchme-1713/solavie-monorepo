@@ -249,15 +249,26 @@ render_minimal() {
 import sys
 s = sys.argv[1]
 w = int(sys.argv[2])
-# 显示宽度：非 ASCII 按2列，跳过 ZWJ 连接符(U+200D)和后继字符
+# 显示宽度：区分 ASCII / 制表符号 / 方块元素 / emoji 和 CJK
+# ░█ (0x2500-0x25FF) 在终端中只占 1 列 ← (0x2190) 也是 1 列
+# 其余非 ASCII（emoji、中文等）占 2 列
 disp = 0
 i = 0
 while i < len(s):
     cp = ord(s[i])
-    if cp == 0x200d:
+    if cp == 0x200d:        # ZWJ 连接符，跳过它和下一个字符
         i += 2
         continue
-    disp += 2 if cp > 0x7f else 1
+    if cp <= 0x7e:          # ASCII
+        disp += 1
+    elif 0x2190 <= cp <= 0x21ff:  # 箭头 ← 等 - 1 列
+        disp += 1
+    elif 0x2500 <= cp <= 0x25ff:  # 制表和方块元素 ░█▌ - 1 列
+        disp += 1
+    elif 0x2000 <= cp <= 0x27bf:  # 其他特殊符号 - 大部分1列
+        disp += 1
+    else:                           # emoji U+1Fxxx+, 中文 CJK - 2 列
+        disp += 2
     i += 1
 pad = max(0, w - disp)
 sys.stdout.write(s + ' ' * pad)
