@@ -200,10 +200,7 @@ render_mac_status() {
     # 行1: CPU + MEM + 网速 + 会话时间
     # 行2: 模型 + Token + Claude版本
     # 行3: Solavie版本
-    printf -v out \
-        '\033[H\033[J%b💻 CPU %s %s%%   %b💾 MEM %s %s%%   %b📡 ↓%s  ↑%s   %b⏱ %s%b\n'\
-'%b🤖 %s   %b📊 %s tok   %b🏷️  %s%b\n'\
-'%b🎀 Solavie %s%b\n' \
+    printf -v out '\033[H\033[J  %b💻 CPU %s %s%%   %b💾 MEM %s %s%%   %b📡 ↓%s  ↑%s   %b⏱ %s%b\n  %b🤖 %s   %b📊 %s tok   %b🏷️  %s%b\n  %b🎀 Solavie %s%b\n' \
         "$CYAN" "$cpu_bar" "$cpu" \
         "$PURPLE" "$mem_bar" "$mem" \
         "$GREEN" "$in_fmt" "$out_fmt" \
