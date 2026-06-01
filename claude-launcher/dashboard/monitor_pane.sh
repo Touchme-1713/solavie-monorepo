@@ -220,6 +220,26 @@ get_terminal_info() {
     fi
 }
 
+get_nas_mount() {
+    for entry in "${REMOTE_DEVICES[@]}"; do
+        local dev_type
+        dev_type=$(echo "$entry" | awk -F'|' '{print $NF}')
+
+        if [ "$dev_type" = "nas" ]; then
+            local name="${entry%%|*}"
+            local remote_path
+            remote_path=$(echo "$entry" | cut -d'|' -f5)
+            local mount_point="$REMOTE_MOUNT_BASE/$name"
+
+            if mount | grep -qF "$mount_point" 2>/dev/null; then
+                echo "📂 ${name} → ${remote_path}"
+                return
+            fi
+        fi
+    done
+    echo ""
+}
+
 # ── 简约状态栏渲染 ──────────────────────────────────────────────────
 
 render_minimal() {
@@ -252,8 +272,9 @@ render_minimal() {
     modified=$(get_git_modified)
     last_commit=$(get_git_last_commit)
     elapsed=$(get_elapsed_time)
-    local term_status
+    local term_status nas_mount
     term_status=$(get_terminal_info)
+    nas_mount=$(get_nas_mount)
 
     # ── 颜色 ──
     local RST='\033[0m'   CYAN='\033[36m'   PURPLE='\033[35m'
@@ -316,14 +337,28 @@ sys.stdout.write(s + ' ' * pad)
         "$YELLOW" "$(pad_item "$item3" "$item_w")" \
         "$GRAY" "$(pad_item "$item4" "$item_w")" "$RST"
 
-    # 第2行：📊 Token | 💻 终端 | 🌱 Git | 📝 提交
+    # 第2行：📊 Token | 💻 终端 | 📂 NAS挂载 | 🌱 Git / 📝 提交
     local line2=''
+    # Slot 1-2：Token + 终端（始终显示）
     printf -v line2 '%s   %s' "$(pad_item "📊 ${token_str}" "$item_w")" "$(pad_item "$term_status" "$item_w")"
-    if [ -n "$branch" ]; then
-        printf -v line2 '%s   %s' "$line2" "$(pad_item "🌱 ${branch} ${modified}" "$item_w")"
-    fi
-    if [ -n "$last_commit" ]; then
-        printf -v line2 '%s   %s' "$line2" "$(pad_item "📝 ${last_commit}" "$item_w")"
+    # Slot 3：NAS 挂载（如果有），否则 Git 分支
+    if [ -n "$nas_mount" ]; then
+        printf -v line2 '%s   %s' "$line2" "$(pad_item "$nas_mount" "$item_w")"
+        # Git 分支挪到 Slot 4（如果有）
+        if [ -n "$branch" ]; then
+            printf -v line2 '%s   %s' "$line2" "$(pad_item "🌱 ${branch} ${modified}" "$item_w")"
+        elif [ -n "$last_commit" ]; then
+            printf -v line2 '%s   %s' "$line2" "$(pad_item "📝 ${last_commit}" "$item_w")"
+        fi
+    else
+        # 无 NAS：Git 分支放 Slot 3
+        if [ -n "$branch" ]; then
+            printf -v line2 '%s   %s' "$line2" "$(pad_item "🌱 ${branch} ${modified}" "$item_w")"
+        fi
+        # Commit 放 Slot 4
+        if [ -n "$last_commit" ]; then
+            printf -v line2 '%s   %s' "$line2" "$(pad_item "📝 ${last_commit}" "$item_w")"
+        fi
     fi
 
     out+="$line2"
