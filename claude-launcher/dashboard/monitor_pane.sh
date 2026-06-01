@@ -183,12 +183,13 @@ state_text() {
 get_remote_status() {
     for entry in "${REMOTE_DEVICES[@]}"; do
         local name="${entry%%|*}"
-        local ip
+        local ip remote_path mount_point
         ip=$(echo "$entry" | cut -d'|' -f3)
-        local mount_point="$REMOTE_MOUNT_BASE/$name"
+        remote_path=$(echo "$entry" | cut -d'|' -f5)
+        mount_point="$REMOTE_MOUNT_BASE/$name"
 
         if mount | grep -qF "$mount_point" 2>/dev/null; then
-            echo "🌐 ${name} (${ip}) ✅"
+            echo "🌐 ${name} → ${remote_path} ✅"
             return
         fi
     done
