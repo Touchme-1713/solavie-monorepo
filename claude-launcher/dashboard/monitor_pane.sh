@@ -163,10 +163,11 @@ format_number() {
 make_bar() {
     local val=$1 total=$BAR_TOTAL
     [ "$val" -lt 0 ] && val=0; [ "$val" -gt 100 ] && val=100
-    local filled=$((val * total / 100)) empty=$((total - filled))
+    local filled=$((val * total / 100))
+    # 先生成全空进度条，再替换前 N 个为已使用字符
     local bar=""
-    for ((i=0; i<filled; i++)); do bar+="$BAR_FILL"; done
-    for ((i=0; i<empty; i++)); do bar+="$BAR_EMPTY"; done
+    for ((i=0; i<total; i++)); do bar+="$BAR_EMPTY"; done
+    for ((i=0; i<filled; i++)); do bar="${bar/${BAR_EMPTY}/${BAR_FILL}}"; done
     echo "$bar"
 }
 
