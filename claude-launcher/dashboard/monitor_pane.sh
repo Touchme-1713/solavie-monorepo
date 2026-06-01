@@ -100,17 +100,20 @@ get_elapsed_time() {
 # ── Git 信息 ────────────────────────────────────────────────────
 
 get_git_branch() {
-    git rev-parse --abbrev-ref HEAD 2>/dev/null || echo ""
+    git -C "$PROJECT_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo ""
 }
 
 get_git_modified() {
     local n
-    n=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+    n=$(git -C "$PROJECT_ROOT" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
     [ "$n" -gt 0 ] && echo "✚${n}" || echo ""
 }
 
 get_git_last_commit() {
-    git log --oneline -1 2>/dev/null || echo ""
+    local msg
+    msg=$(git -C "$PROJECT_ROOT" log --oneline -1 2>/dev/null) || { echo ""; return; }
+    # 截断到 22 字符防止溢出 28 列宽
+    echo "${msg:0:22}"
 }
 
 # ── Token 统计 ────────────────────────────────────────────────────────
@@ -267,10 +270,9 @@ render_minimal() {
     local token_str
     token_str="$(format_number "$total_output") tok  ← 上轮 +$(format_number "$last_output")"
 
-    local branch modified last_commit elapsed
+    local branch modified elapsed
     branch=$(get_git_branch)
     modified=$(get_git_modified)
-    last_commit=$(get_git_last_commit)
     elapsed=$(get_elapsed_time)
     local term_status nas_mount
     term_status=$(get_terminal_info)
@@ -337,28 +339,13 @@ sys.stdout.write(s + ' ' * pad)
         "$YELLOW" "$(pad_item "$item3" "$item_w")" \
         "$GRAY" "$(pad_item "$item4" "$item_w")" "$RST"
 
-    # 第2行：📊 Token | 💻 终端 | 📂 NAS挂载 | 🌱 Git / 📝 提交
+    # 第2行：📊 Token | 💻 终端 | 📂 NAS挂载 或 🌱 Git
     local line2=''
-    # Slot 1-2：Token + 终端（始终显示）
     printf -v line2 '%s   %s' "$(pad_item "📊 ${token_str}" "$item_w")" "$(pad_item "$term_status" "$item_w")"
-    # Slot 3：NAS 挂载（如果有），否则 Git 分支
     if [ -n "$nas_mount" ]; then
         printf -v line2 '%s   %s' "$line2" "$(pad_item "$nas_mount" "$item_w")"
-        # Git 分支挪到 Slot 4（如果有）
-        if [ -n "$branch" ]; then
-            printf -v line2 '%s   %s' "$line2" "$(pad_item "🌱 ${branch} ${modified}" "$item_w")"
-        elif [ -n "$last_commit" ]; then
-            printf -v line2 '%s   %s' "$line2" "$(pad_item "📝 ${last_commit}" "$item_w")"
-        fi
-    else
-        # 无 NAS：Git 分支放 Slot 3
-        if [ -n "$branch" ]; then
-            printf -v line2 '%s   %s' "$line2" "$(pad_item "🌱 ${branch} ${modified}" "$item_w")"
-        fi
-        # Commit 放 Slot 4
-        if [ -n "$last_commit" ]; then
-            printf -v line2 '%s   %s' "$line2" "$(pad_item "📝 ${last_commit}" "$item_w")"
-        fi
+    elif [ -n "$branch" ]; then
+        printf -v line2 '%s   %s' "$line2" "$(pad_item "🌱 ${branch} ${modified}" "$item_w")"
     fi
 
     out+="$line2"
