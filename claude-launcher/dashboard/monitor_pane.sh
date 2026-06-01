@@ -200,7 +200,7 @@ render_mac_status() {
     # 行1: CPU + MEM + 网速 + 会话时间
     # 行2: 模型 + Token + Claude版本
     # 行3: Solavie版本
-    printf -v out '\033[H\033[J  %b💻 CPU %s %s%%   %b💾 MEM %s %s%%   %b📡 ↓%s  ↑%s   %b⏱ %s%b\n  %b🤖 %s   %b📊 %s tok   %b🏷️  %s%b\n  %b🎀 Solavie %s%b\n' \
+    printf '\033[2J\033[H  %b💻 CPU %s %s%%   %b💾 MEM %s %s%%   %b📡 ↓%s  ↑%s   %b⏱ %s%b\n  %b🤖 %s   %b📊 %s tok   %b🏷️  %s%b\n  %b🎀 Solavie %s%b\n' \
         "$CYAN" "$cpu_bar" "$cpu" \
         "$PURPLE" "$mem_bar" "$mem" \
         "$GREEN" "$in_fmt" "$out_fmt" \
@@ -209,14 +209,6 @@ render_mac_status() {
         "$BLUE" "$(format_number "$total_output")" \
         "$GRAY" "$claude_ver" "$RST" \
         "$CYAN" "$solavie_ver" "$RST"
-
-    # 填满剩余行（保持背景一致）
-    local used_rows
-    used_rows=$(printf '%b' "$out" 2>/dev/null | wc -l | tr -d ' ')
-    [ -z "$used_rows" ] && used_rows=3
-    for ((i=used_rows; i<pane_h; i++)); do out+=$'\n'; done
-
-    printf '%b' "$out"
 }
 
 # ── 主循环 ─────────────────────────────────────────────────────────────────
