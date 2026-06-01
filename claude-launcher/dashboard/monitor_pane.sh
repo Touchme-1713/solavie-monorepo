@@ -111,13 +111,21 @@ get_total_output_tokens() {
 # ── 读取模型信息（session JSON） ──────────────────────────────────────────
 
 get_model_info() {
-    local session_file
+    # 1. 优先从 session JSON 读模型名
+    local session_file model
     session_file=$(ls -t "$CLAUDE_SESSION_DIR"/*.json 2>/dev/null | head -1)
-    if [ -n "$session_file" ] && [ -f "$session_file" ]; then
-        if command -v jq &>/dev/null; then
-            jq -r '.model // "—"' "$session_file" 2>/dev/null || echo "—"
-        fi
-    else echo "—"; fi
+    if [ -n "$session_file" ] && [ -f "$session_file" ] && command -v jq &>/dev/null; then
+        model=$(jq -r '.model // ""' "$session_file" 2>/dev/null)
+        [ -n "$model" ] && [ "$model" != "null" ] && { echo "$model"; return; }
+    fi
+    # 2. 从 claude settings.json 读 ANTHROPIC_MODEL（DeepSeek 等代理场景）
+    local settings_json="$HOME/.claude/settings.json"
+    if [ -f "$settings_json" ] && command -v jq &>/dev/null; then
+        model=$(jq -r '.env.ANTHROPIC_MODEL // ""' "$settings_json" 2>/dev/null)
+        [ -n "$model" ] && [ "$model" != "null" ] && { echo "$model"; return; }
+    fi
+    # 3. 未知模型
+    echo "—"
 }
 
 # ── Claude CLI 版本 ────────────────────────────────────────────────────────
