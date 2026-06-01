@@ -181,20 +181,43 @@ state_text() {
 
 # ── 远程连接状态 ──────────────────────────────────────────────────────────
 
-get_remote_status() {
-    for entry in "${REMOTE_DEVICES[@]}"; do
-        local name="${entry%%|*}"
-        local ip remote_path mount_point
-        ip=$(echo "$entry" | cut -d'|' -f3)
-        remote_path=$(echo "$entry" | cut -d'|' -f5)
-        mount_point="$REMOTE_MOUNT_BASE/$name"
+get_terminal_info() {
+    # 默认本地信息
+    local local_host
+    local_host=$(hostname -s 2>/dev/null || hostname 2>/dev/null || echo "localhost")
+    local local_shell
+    local_shell=$(basename "${SHELL:-zsh}" 2>/dev/null)
 
-        if mount | grep -qF "$mount_point" 2>/dev/null; then
-            echo "🌐 ${name} → ${remote_path} ✅"
-            return
-        fi
-    done
-    echo "🌐 未连接"
+    # 检查 pane2 当前进程
+    local pane2_cmd
+    pane2_cmd=$(tmux display-message -t "${SESSION_NAME}:claude.2" -p '#{pane_current_command}' 2>/dev/null)
+
+    if [ "$pane2_cmd" = "ssh" ]; then
+        # SSH 连接中 — 尝试从 pane 标题匹配远程设备
+        local pane_title
+        pane_title=$(tmux display-message -t "${SESSION_NAME}:claude.2" -p '#{pane_title}' 2>/dev/null)
+
+        # 在 REMOTE_DEVICES 中查找匹配
+        for entry in "${REMOTE_DEVICES[@]}"; do
+            local dev_name="${entry%%|*}"
+            local dev_user dev_ip dev_port dev_shell
+            dev_ip=$(echo "$entry" | cut -d'|' -f3)
+            dev_user=$(echo "$entry" | cut -d'|' -f2)
+            dev_port=$(echo "$entry" | cut -d'|' -f4)
+            dev_shell=$(echo "$entry" | cut -d'|' -f5)
+
+            # 通过 IP 或设备名匹配 pane 标题
+            if [[ "$pane_title" == *"${dev_ip}"* ]] || [[ "$pane_title" == *"${dev_name}"* ]]; then
+                echo "💻 ${dev_name}(${dev_ip}): ${dev_shell}"
+                return
+            fi
+        done
+
+        # 未匹配到已知设备 — 显示原始标题
+        [ -n "$pane_title" ] && echo "💻 SSH→${pane_title}" || echo "💻 SSH 已连接"
+    else
+        echo "💻 ${local_host}(${local_shell})"
+    fi
 }
 
 # ── 简约状态栏渲染 ──────────────────────────────────────────────────
@@ -229,8 +252,8 @@ render_minimal() {
     modified=$(get_git_modified)
     last_commit=$(get_git_last_commit)
     elapsed=$(get_elapsed_time)
-    local remote_status
-    remote_status=$(get_remote_status)
+    local term_status
+    term_status=$(get_terminal_info)
 
     # ── 颜色 ──
     local RST='\033[0m'   CYAN='\033[36m'   PURPLE='\033[35m'
@@ -293,9 +316,9 @@ sys.stdout.write(s + ' ' * pad)
         "$YELLOW" "$(pad_item "$item3" "$item_w")" \
         "$GRAY" "$(pad_item "$item4" "$item_w")" "$RST"
 
-    # 第2行：📊 Token | 🌐 网络 | 🌱 Git | 📝 提交
+    # 第2行：📊 Token | 💻 终端 | 🌱 Git | 📝 提交
     local line2=''
-    printf -v line2 '%s   %s' "$(pad_item "📊 ${token_str}" "$item_w")" "$(pad_item "$remote_status" "$item_w")"
+    printf -v line2 '%s   %s' "$(pad_item "📊 ${token_str}" "$item_w")" "$(pad_item "$term_status" "$item_w")"
     if [ -n "$branch" ]; then
         printf -v line2 '%s   %s' "$line2" "$(pad_item "🌱 ${branch} ${modified}" "$item_w")"
     fi

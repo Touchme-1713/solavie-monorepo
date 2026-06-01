@@ -7,6 +7,9 @@
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FRAME_DIR="$PROJECT_ROOT/dashboard/frames"
 
+# ── tmux 会话名称（pane1/pane2 相互引用用） ──────────────────────────
+SESSION_NAME="claude-catgirl"
+
 # ── 像素帧尺寸 ──────────────────────────────────────────────────────
 # Master 手绘的 Braille 像素帧尺寸（字符数：宽×高）
 TEXT_FRAME_W=57
