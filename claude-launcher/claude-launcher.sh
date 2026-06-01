@@ -130,6 +130,17 @@ tmux select-pane -t "$SESSION_NAME:claude.2" -T "⏳ 第二部分"
 tmux select-pane -t "$SESSION_NAME:claude.3" -T "💬 Claude Code"
 tmux set-option -t "$SESSION_NAME" mouse on            # 启用鼠标支持：悬停/翻页时滚轮随窗格
 
+# Alt+m: 仅在 pane 2/3 中切换 mouse 模式，方便选中复制文字
+tmux bind -n M-m run '
+  pane_idx=$(tmux display -p "#{pane_index}")
+  if [ "$pane_idx" = "2" ] || [ "$pane_idx" = "3" ]; then
+    tmux set-option -t "$(tmux display -p "#{session_name}")" mouse
+    tmux display "Mouse: #{?mouse,ON,OFF}"
+  else
+    tmux display-message "⚠️ Alt+m 只在 pane 2/3 可用喵~"
+  fi
+'
+
 # 焦点默认给 Claude 窗格（底栏），触控板双指滑动即可浏览对话历史
 tmux select-pane -t "$SESSION_NAME:claude.3"
 
