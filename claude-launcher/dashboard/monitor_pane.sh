@@ -71,13 +71,30 @@ get_net_speed() {
 SESSION_START_FILE="/tmp/claude-catgirl-session-start"
 
 get_elapsed_time() {
+    # 优先从临时文件读（由监控脚本自己创建）
     if [ -f "$SESSION_START_FILE" ]; then
         local start now diff
         start=$(cat "$SESSION_START_FILE")
         now=$(date +%s)
         diff=$((now - start))
         printf '%dm' $((diff / 60))
-    else echo "0m"; fi
+        return
+    fi
+    # 回退：从 session JSON 的 startedAt 计算
+    local session_file started_ms started_s now elapsed_s
+    session_file=$(ls -t "$CLAUDE_SESSION_DIR"/*.json 2>/dev/null | head -1)
+    if [ -n "$session_file" ] && [ -f "$session_file" ] && command -v jq &>/dev/null; then
+        started_ms=$(jq -r '.startedAt // 0' "$session_file" 2>/dev/null)
+        if [ "$started_ms" -gt 0 ] 2>/dev/null; then
+            started_s=$((started_ms / 1000))
+            now=$(date +%s)
+            elapsed_s=$((now - started_s))
+            [ "$elapsed_s" -lt 0 ] && elapsed_s=0
+            printf '%dm' $((elapsed_s / 60))
+            return
+        fi
+    fi
+    echo "0m"
 }
 
 # ── Token 统计 ─────────────────────────────────────────────────────────────
