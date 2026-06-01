@@ -321,7 +321,7 @@ render_minimal() {
     pct2="$(printf '%3s' "${mem}%")"
     item1="🎀 ${SOLAVIE_DISPLAY_VERSION}"
     item2="💾 MEM ${mem_bar} ${pct2}"
-    item3="💻 CPU ${cpu_bar} ${pct1}"
+    item3="🧠 CPU ${cpu_bar} ${pct1}"
     item4="⏱ ${elapsed}"
 
     printf -v out \
