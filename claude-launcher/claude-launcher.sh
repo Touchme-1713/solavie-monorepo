@@ -102,14 +102,14 @@ p1b_pct=$((100 - P1_TOP_PCT))
 tmux select-pane -t 1
 tmux split-window -v -p $p1b_pct
 
-# pane2 = 第二部分(pane1b)，pane3 = Claude Code（底栏），不执行对调
+# pane2 = 原生 zsh 终端，pane3 = Claude Code（底栏），不执行对调
 # （split 后新窗格自然落在 index 2，底栏推到 index 3）
 
 # 布局（4 个原生 tmux 窗格）:
 #   pane 0 = 顶左      → 🐱 猫娘像素帧（${p0_cols}ch）
-#   pane 1 = 顶右上    → 💻 Mac 状态（pane1a）
-#   pane 2 = 顶右下    → ⏳ 第二部分（pane1b，预留）
-#   pane 3 = 底        → 💬 Claude Code（全宽 ${bot_rows} 行 ≈ ${bot_pct}%）
+#   pane 1 = 顶右上    → 💻 Mac 状态（2 行紧凑版）
+#   pane 2 = 顶右下    → 💬 原生 zsh 终端
+#   pane 3 = 底        → 🤖 Claude Code（全宽 ${bot_rows} 行 ≈ ${bot_pct}%）
 
 # 发送启动命令
 tmux send-keys -t "$SESSION_NAME:claude.0" "bash '$CATGIRL_SCRIPT'" Enter
