@@ -102,25 +102,25 @@ p1b_pct=$((100 - P1_TOP_PCT))
 tmux select-pane -t 1
 tmux split-window -v -p $p1b_pct
 
-# 对调 pane 2 和 pane 3：split 后新窗格占了 index 2，把底栏推到 index 3，调回来
-tmux swap-pane -d -s 2 -t 3
+# pane2 = 第二部分(pane1b)，pane3 = Claude Code（底栏），不执行对调
+# （split 后新窗格自然落在 index 2，底栏推到 index 3）
 
 # 布局（4 个原生 tmux 窗格）:
 #   pane 0 = 顶左      → 🐱 猫娘像素帧（${p0_cols}ch）
 #   pane 1 = 顶右上    → 💻 Mac 状态（pane1a）
-#   pane 2 = 底        → 💬 Claude Code（全宽 ${bot_rows} 行 ≈ ${bot_pct}%）
-#   pane 3 = 顶右下    → ⏳ 第二部分（pane1b，预留）
+#   pane 2 = 顶右下    → ⏳ 第二部分（pane1b，预留）
+#   pane 3 = 底        → 💬 Claude Code（全宽 ${bot_rows} 行 ≈ ${bot_pct}%）
 
 chmod +x "$SCRIPT_DIR/dashboard/pane1b.sh" 2>/dev/null || true
 
 # 发送启动命令
 tmux send-keys -t "$SESSION_NAME:claude.0" "bash '$CATGIRL_SCRIPT'" Enter
 tmux send-keys -t "$SESSION_NAME:claude.1" "bash '$MONITOR_SCRIPT'" Enter
-tmux send-keys -t "$SESSION_NAME:claude.3" "bash '$SCRIPT_DIR/dashboard/pane1b.sh'" Enter
+tmux send-keys -t "$SESSION_NAME:claude.2" "bash '$SCRIPT_DIR/dashboard/pane1b.sh'" Enter
 
 # 底栏等待一下后启动 Claude Code
 sleep 0.8
-tmux send-keys -t "$SESSION_NAME:claude.2" "cd '$SCRIPT_DIR' && claude" Enter
+tmux send-keys -t "$SESSION_NAME:claude.3" "cd '$SCRIPT_DIR' && claude" Enter
 
 # ── tmux 窗口美化与交互配置 ───────────────────────────────────────────
 tmux set-option -t "$SESSION_NAME" status off          # 隐藏 tmux 状态栏（用我们的仪表盘替代）
@@ -128,12 +128,12 @@ tmux set-option -t "$SESSION_NAME" pane-border-status top
 tmux set-option -t "$SESSION_NAME" pane-border-format " #{pane_index} "
 tmux select-pane -t "$SESSION_NAME:claude.0" -T "🐱 猫娘动画"
 tmux select-pane -t "$SESSION_NAME:claude.1" -T "💻 Mac 状态"
-tmux select-pane -t "$SESSION_NAME:claude.2" -T "💬 Claude Code"
-tmux select-pane -t "$SESSION_NAME:claude.3" -T "⏳ 第二部分"
+tmux select-pane -t "$SESSION_NAME:claude.2" -T "⏳ 第二部分"
+tmux select-pane -t "$SESSION_NAME:claude.3" -T "💬 Claude Code"
 tmux set-option -t "$SESSION_NAME" mouse on            # 启用鼠标支持：悬停/翻页时滚轮随窗格
 
 # 焦点默认给 Claude 窗格（底栏），触控板双指滑动即可浏览对话历史
-tmux select-pane -t "$SESSION_NAME:claude.2"
+tmux select-pane -t "$SESSION_NAME:claude.3"
 
 # ── 启动后提醒 ───────────────────────────────────────────────────────
 echo -e "  ${GREEN}✦ 已启动！${NC}"
