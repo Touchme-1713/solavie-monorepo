@@ -70,9 +70,24 @@ POLL_INTERVAL=0.3
 # 当前保存状态: 20%（顶栏 15 行中 pane1 占 3 行）
 P1_TOP_PCT=20
 
-# ── Solavie 版本号 ──────────────────────────────────────────────
-# 自动从 git 提交次数计算（V1.XX）
-SOLAVIE_VERSION="V1.$(cd "$PROJECT_ROOT" && git rev-list --count HEAD 2>/dev/null || echo "0")"
+# ── Solavie 显示版本号 ──────────────────────────────────────
+# V0.bb：a=大版本号（目前为 0），bb=git 提交次数
+SOLAVIE_MAJOR=0
+SOLAVIE_MINOR=$(cd "$PROJECT_ROOT" && git rev-list --count HEAD 2>/dev/null || echo "0")
+SOLAVIE_DISPLAY_VERSION="V${SOLAVIE_MAJOR}.${SOLAVIE_MINOR}"
+
+# ── LLM 服务商标签（自动检测） ──────────────────────────────
+# 读取 ~/.claude/settings.json 中的模型配置
+LLM_SERVER_LABEL="Claude"
+_cfg="$HOME/.claude/settings.json"
+if [ -f "$_cfg" ]; then
+    _u=$(grep -o '"ANTHROPIC_BASE_URL": *"[^"]*"' "$_cfg" 2>/dev/null | head -1 | sed 's/.*"\([^"]*\)".*/\1/')
+    _m=$(grep -o '"ANTHROPIC_MODEL": *"[^"]*"' "$_cfg" 2>/dev/null | head -1 | sed 's/.*"\([^"]*\)".*/\1/')
+    [ -n "$_u" ] && _p=$(echo "$_u" | sed 's|.*//api\.\([^.]*\)\..*|\1|')
+    [ -n "$_m" ] && _s=$(echo "$_m" | cut -d- -f2-)
+    [ -n "$_p" ] && [ -n "$_s" ] && LLM_SERVER_LABEL="${_p}/${_s}"
+fi
+unset _cfg _u _m _p _s
 
 # ── 远程设备配置 ──────────────────────────────────────────────────────────
 source "$(dirname "${BASH_SOURCE[0]}")/remote-config.sh"
