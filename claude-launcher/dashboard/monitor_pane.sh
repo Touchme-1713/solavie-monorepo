@@ -164,7 +164,8 @@ get_solavie_version() {
 make_bar() {
     local val=$1 total=10
     [ "$val" -lt 0 ] && val=0; [ "$val" -gt 100 ] && val=100
-    local filled=$((val * total / 100)) empty=$((total - filled))
+    local filled=$((val * total / 100))
+    local empty=$((total - filled))
     local bar=""
     for ((i=0; i<filled; i++)); do bar+="█"; done
     for ((i=0; i<empty; i++)); do bar+="░"; done
