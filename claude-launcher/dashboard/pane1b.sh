@@ -1,19 +1,14 @@
-#!/bin/bash
-# ⏳ pane1b 占位 — 第二部分施工中喵～
-# Master 说先做完第一部分再改这里 (=^･ω･^=)
+#!/opt/homebrew/bin/bash
+# 📋 pane2 — 小索调试日志实时查看器喵～
+LOG_FILE="/tmp/catgirl-debug.log"
 
+# 确保日志文件存在
+touch "$LOG_FILE"
+
+# 清屏
 clear
-tput civis 2>/dev/null || true
+echo "  📋 小索调试日志"
+echo "  $(printf '%.0s─' {1..50})"
 
-echo ""
-echo ""
-echo "  🎀 第二部分"
-echo "  ⏳ 施工中..."
-echo ""
-echo "  Master 说先做完"
-echo "  第一部分再说喵~"
-echo ""
-
-while true; do
-    sleep 10
-done
+# tail -f 实时跟踪日志
+tail -f "$LOG_FILE"
