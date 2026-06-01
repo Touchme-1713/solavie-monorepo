@@ -70,10 +70,15 @@ POLL_INTERVAL=0.3
 # 当前保存状态: 20%（顶栏 15 行中 pane1 占 3 行）
 P1_TOP_PCT=20
 
-# ── Solavie 显示版本号 ──────────────────────────────────────
-# V0.bb：a=大版本号（目前为 0），bb=git 提交次数
-SOLAVIE_MAJOR=0
-SOLAVIE_MINOR=$(cd "$PROJECT_ROOT" && git rev-list --count HEAD 2>/dev/null || echo "0")
+# ── Solavie 显示版本号（tag 基准法） ─────────────────────
+# V1.x：大版本手动标记，小版本 = 总commit - 基准commit
+# 升级方式：修改 SOLAVIE_MAJOR 和 SOLAVIE_VERSION_BASELINE
+SOLAVIE_MAJOR=1
+SOLAVIE_VERSION_BASELINE=100
+_cmt=$(cd "$PROJECT_ROOT" && git rev-list --count HEAD 2>/dev/null || echo "0")
+SOLAVIE_MINOR=$((_cmt - SOLAVIE_VERSION_BASELINE))
+[ "$SOLAVIE_MINOR" -lt 0 ] && SOLAVIE_MINOR=0
+unset _cmt
 SOLAVIE_DISPLAY_VERSION="V${SOLAVIE_MAJOR}.${SOLAVIE_MINOR}"
 
 # ── LLM 服务商标签（自动检测） ──────────────────────────────
