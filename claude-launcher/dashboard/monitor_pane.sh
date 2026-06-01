@@ -275,7 +275,7 @@ render_mac_status() {
     time_cell=$(pad_visual "⏱ $elapsed" $SLOT)
 
     solavie_cell=$(pad_visual "🎀 Solavie $solavie_ver" $SLOT)
-    ver_cell=$(pad_visual "🏷️  $claude_ver" $SLOT)
+    ver_cell=$(pad_visual "🏷️ Claude V${claude_ver%% (*}" $SLOT)
 
     printf '\033[2J\033[H  %b%s %b%s %b%s\n  %b%s %b%s %b%s\n  %b%s %b%s' \
         "$CYAN" "$cpu_cell" \
