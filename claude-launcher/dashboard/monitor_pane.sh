@@ -235,29 +235,59 @@ render_minimal() {
     local RST='\033[0m'   CYAN='\033[36m'   PURPLE='\033[35m'
     local YELLOW='\033[33m'   BLUE='\033[34m'   GRAY='\033[90m'
 
-    # ── 批量构建输出（2行紧凑版，以 emoji 为参考对齐） ──
+    # ── 批量构建输出（2行紧凑版，每项固定宽度对齐） ──
     # 回行首 + 清光标到末尾（\033[H\033[J），然后逐行写，一次性输出
     local out
 
-    # 第1行：💻 CPU | 💾 MEM | 状态 | ⏱ 计时
-    printf -v out \
-        '\033[H\033[J%b💻 CPU %s %s%%   %b💾 MEM %s %s%%   %b%s %s   %b⏱ %s%b\n' \
-        "$CYAN" "$cpu_bar" "$cpu" \
-        "$PURPLE" "$mem_bar" "$mem" \
-        "$YELLOW" "$state_ico" "$state_txt" \
-        "$GRAY" "$elapsed" "$RST"
+    # 补齐辅助：用 Python 计算显示宽度，追加空格到目标宽度
+    # 每行4项，各间隔3空格：每项宽 = (pane_w - 9) / 4
+    local item_w=$(( (pane_w - 9) / 4 ))
+    [ "$item_w" -lt 15 ] && item_w=15
+    pad_item() {
+        local s="$1" w="$2"
+        python3 -c "
+import sys
+s = sys.argv[1]
+w = int(sys.argv[2])
+# 显示宽度：非 ASCII 按2列，跳过 ZWJ 连接符(U+200D)和后继字符
+disp = 0
+i = 0
+while i < len(s):
+    cp = ord(s[i])
+    if cp == 0x200d:
+        i += 2
+        continue
+    disp += 2 if cp > 0x7f else 1
+    i += 1
+pad = max(0, w - disp)
+sys.stdout.write(s + ' ' * pad)
+" "$s" "$w"
+    }
 
-    # 第2行：📊 Token | 🌐 网络 | 🌱 Git
-    local line2
-    printf -v line2 '%b📊 %s' "$BLUE" "$token_str"
-    printf -v line2 '%s   %b%s' "$line2" "$GRAY" "$remote_status"
+    # 第1行：💻 CPU | 💾 MEM | 👩‍💻 状态 | ⏱ 计时
+    local item1 item2 item3 item4
+    item1="💻 CPU ${cpu_bar} ${cpu}%"
+    item2="💾 MEM ${mem_bar} ${mem}%"
+    item3="${state_ico} ${state_txt}"
+    item4="⏱ ${elapsed}"
+
+    printf -v out \
+        '\033[H\033[J%b%s   %b%s   %b%s   %b%s%b\n' \
+        "$CYAN" "$(pad_item "$item1" "$item_w")" \
+        "$PURPLE" "$(pad_item "$item2" "$item_w")" \
+        "$YELLOW" "$(pad_item "$item3" "$item_w")" \
+        "$GRAY" "$(pad_item "$item4" "$item_w")" "$RST"
+
+    # 第2行：📊 Token | 🌐 网络 | 🌱 Git | 📝 提交
+    local line2=''
+    printf -v line2 '%s   %s' "$(pad_item "📊 ${token_str}" "$item_w")" "$(pad_item "$remote_status" "$item_w")"
     if [ -n "$branch" ]; then
-        printf -v line2 '%s   %b🌱 %s %s' "$line2" "$GRAY" "$branch" "$modified"
+        printf -v line2 '%s   %s' "$line2" "$(pad_item "🌱 ${branch} ${modified}" "$item_w")"
     fi
     if [ -n "$last_commit" ]; then
-        printf -v line2 '%s   %b📝 %s' "$line2" "$GRAY" "$last_commit"
+        printf -v line2 '%s   %s' "$line2" "$(pad_item "📝 ${last_commit}" "$item_w")"
     fi
-    printf -v line2 '%s%b' "$line2" "$RST"
+
     out+="$line2"
 
     # ── 填充剩余行 ──
