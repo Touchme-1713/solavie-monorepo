@@ -111,12 +111,10 @@ tmux split-window -v -p $p1b_pct
 #   pane 2 = 顶右下    → ⏳ 第二部分（pane1b，预留）
 #   pane 3 = 底        → 💬 Claude Code（全宽 ${bot_rows} 行 ≈ ${bot_pct}%）
 
-chmod +x "$SCRIPT_DIR/dashboard/pane1b.sh" 2>/dev/null || true
-
 # 发送启动命令
 tmux send-keys -t "$SESSION_NAME:claude.0" "bash '$CATGIRL_SCRIPT'" Enter
 tmux send-keys -t "$SESSION_NAME:claude.1" "bash '$MONITOR_SCRIPT'" Enter
-tmux send-keys -t "$SESSION_NAME:claude.2" "bash '$SCRIPT_DIR/dashboard/pane1b.sh'" Enter
+tmux send-keys -t "$SESSION_NAME:claude.2" "clear" Enter
 
 # 底栏等待一下后启动 Claude Code
 sleep 0.8
