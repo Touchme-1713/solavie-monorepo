@@ -178,6 +178,23 @@ state_text() {
     case "$1" in thinking) echo "思考中..." ;; working)  echo "工作中..." ;; waiting)  echo "等待确认" ;; idle)     echo "待机中..." ;; *) echo "未知状态" ;; esac
 }
 
+# ── 远程连接状态 ──────────────────────────────────────────────────────────
+
+get_remote_status() {
+    for entry in "${REMOTE_DEVICES[@]}"; do
+        local name="${entry%%|*}"
+        local ip
+        ip=$(echo "$entry" | cut -d'|' -f3)
+        local mount_point="$REMOTE_MOUNT_BASE/$name"
+
+        if mount | grep -qF "$mount_point" 2>/dev/null; then
+            echo "🌐 ${name} (${ip}) ✅"
+            return
+        fi
+    done
+    echo "🌐 未连接"
+}
+
 # ── 简约状态栏渲染 ──────────────────────────────────────────────────
 
 render_minimal() {
@@ -210,6 +227,8 @@ render_minimal() {
     modified=$(get_git_modified)
     last_commit=$(get_git_last_commit)
     elapsed=$(get_elapsed_time)
+    local remote_status
+    remote_status=$(get_remote_status)
 
     # ── 颜色 ──
     local RST='\033[0m'   CYAN='\033[36m'   PURPLE='\033[35m'
@@ -232,16 +251,18 @@ render_minimal() {
         '\033[H\033[J%b💻 CPU %s %s%%   %b💾 MEM %s %s%%%b\n'\
 '%b%s %s   %b📊 %s%b\n'\
 '%b%s%b\n'\
+'%b%s%b\n'\
 '%b%s%b' \
         "$CYAN" "$cpu_bar" "$cpu" \
         "$PURPLE" "$mem_bar" "$mem" "$RST" \
         "$YELLOW" "$state_ico" "$state_txt" \
         "$BLUE" "$token_str" "$RST" \
+        "$GRAY" "$remote_status" "$RST" \
         "$GRAY" "$sep_line" "$RST" \
         "$GRAY" "$info_line" "$RST"
 
     # ── 填充剩余行 ──
-    local used_rows=4
+    local used_rows=5
     for ((i=used_rows; i<pane_h; i++)); do out+=$'\n'; done
 
     printf '%s' "$out"

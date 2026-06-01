@@ -27,12 +27,12 @@ TEXT_FRAME_H=17
 #
 # pane2（底栏/Claude Code）在屏幕中的垂直占比（百分比）
 # 范围建议: 50~85，值越大 Claude Code 区越大，默认 66
-LAYOUT_BOTTOM_PCT=75
+LAYOUT_BOTTOM_PCT=65
 
 # pane0（猫娘像素画）在顶栏中的水平占比（百分比）
 # pane1（系统监控）自动占满剩余 (100 - 此值)%
 # 范围建议: 30~75，默认 62（适配 57px Braille 帧）
-LAYOUT_P0_PCT=35
+LAYOUT_P0_PCT=33
 
 # 最小宽度兜底（字符数）— 太窄猫娘或监控会挤扁
 LAYOUT_MIN_LEFT=30
@@ -57,3 +57,6 @@ BAR_EMPTY="░"         # 未使用段字符
 # ── 刷新速率配置 ──────────────────────────────────────────────────────
 # 状态检测间隔（秒），越小响应越灵敏但 CPU 开销越大
 POLL_INTERVAL=0.3
+
+# ── 远程设备配置 ──────────────────────────────────────────────────────────
+source "$(dirname "${BASH_SOURCE[0]}")/remote-config.sh"
