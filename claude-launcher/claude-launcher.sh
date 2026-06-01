@@ -102,6 +102,9 @@ p1b_pct=$((100 - P1_TOP_PCT))
 tmux select-pane -t 1
 tmux split-window -v -p $p1b_pct
 
+# 对调 pane 2 和 pane 3：split 后新窗格占了 index 2，把底栏推到 index 3，调回来
+tmux swap-pane -d -s 2 -t 3
+
 # 布局（4 个原生 tmux 窗格）:
 #   pane 0 = 顶左      → 🐱 猫娘像素帧（${p0_cols}ch）
 #   pane 1 = 顶右上    → 💻 Mac 状态（pane1a）
