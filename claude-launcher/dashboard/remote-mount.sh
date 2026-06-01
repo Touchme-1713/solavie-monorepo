@@ -76,6 +76,46 @@ tailscale_ping_check() {
 }
 
 # ============================================================================
+# 🔍 macFUSE 状态检测（SSHFS 挂载依赖）
+# ============================================================================
+
+check_macfuse() {
+    local name="${1:-}"
+
+    if ! command -v sshfs &>/dev/null; then
+        echo -e "${RED}❌ sshfs 未安装${NC}"
+        echo -e "  ${YELLOW}💡 安装: brew install macfuse sshfs${NC}"
+        return 1
+    fi
+
+    if kextstat 2>/dev/null | grep -qi fuse || \
+       [ -d "/Library/Filesystems/macfuse.fs" ] && \
+       ls /Library/Filesystems/macfuse.fs/Contents/PlugIns/macfuse.kext &>/dev/null 2>&1; then
+        local kext_loaded
+        kext_loaded=$(kextstat 2>/dev/null | grep -i "fuse" | head -1 | awk '{print $NF}')
+        if [ -n "$kext_loaded" ]; then
+            [ -n "$name" ] && echo -e "${GREEN}✅ macFUSE 已加载 (${kext_loaded})${NC}"
+            return 0
+        fi
+    fi
+
+    # macFUSE 已安装但内核扩展未加载
+    if [ -d "/Library/Filesystems/macfuse.fs" ]; then
+        [ -n "$name" ] && echo -e "${YELLOW}⚠️  macFUSE 已安装但内核扩展未加载${NC}"
+        [ -n "$name" ] && echo -e "  ${YELLOW}💡 解决方法：${NC}"
+        [ -n "$name" ] && echo -e "  ${GRAY}  1. 重启电脑，在弹窗中点击「允许」macFUSE${NC}"
+        [ -n "$name" ] && echo -e "  ${GRAY}  2. 或在终端执行: sudo kextload /Library/Filesystems/macfuse.fs/Contents/PlugIns/macfuse.kext${NC}"
+        [ -n "$name" ] && echo -e "  ${GRAY}  3. 或打开「系统设置 → 隐私与安全性」手动授权${NC}"
+        return 1
+    fi
+
+    # macFUSE 完全未安装
+    [ -n "$name" ] && echo -e "${RED}❌ macFUSE 未安装${NC}"
+    [ -n "$name" ] && echo -e "  ${YELLOW}💡 安装: brew install macfuse sshfs${NC}"
+    return 1
+}
+
+# ============================================================================
 # 🔍 MAC 地址验证（核心安全逻辑）
 # ============================================================================
 
@@ -191,7 +231,7 @@ cmd_mount() {
         echo -e "  ${GRAY}之后可直接在 \$HOME/Projects/remote/$name 下操作文件${NC}"
     else
         echo -e "${RED}❌ 挂载失败！${NC}"
-        echo -e "  ${YELLOW}💡 需要安装 sshfs: brew install macfuse sshfs${NC}"
+        check_macfuse
         return 1
     fi
 }
@@ -345,6 +385,14 @@ cmd_status() {
         echo ""
     fi
 
+
+    # ── macFUSE 状态（挂载依赖） ──
+    if ! check_macfuse "" &>/dev/null; then
+        echo -e "${YELLOW}🔌 macFUSE 状态: 未就绪${NC}"
+        echo -e "  ${GRAY}SSH 连接可用，但需要加载 macFUSE 才能挂载目录${NC}"
+        echo -e "  ${GRAY}方法: sudo kextload /Library/Filesystems/macfuse.fs/Contents/PlugIns/macfuse.kext${NC}"
+        echo ""
+    fi
     echo -e "${GRAY}使用: $0 <mount|umount|connect|disconnect> <设备名>${NC}"
 }
 

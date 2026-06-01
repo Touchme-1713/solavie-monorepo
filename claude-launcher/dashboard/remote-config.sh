@@ -49,6 +49,7 @@ REMOTE_DEVICES=(
     # "server|deploy|100.72.56.78|22|/srv/data|tailscale"
 
     # ── 公司电脑 (wuce32 · Windows) ──
-    # 路径格式：/C:/xxx 是 SSHFS/SFTP 兼容 Windows 路径的写法
-    "公司电脑|solavie|100.121.50.126|22|/C:/冯子东/WCKJ_log|tailscale"
+    # ⚠️ 中文路径（C:\冯子东\WCKJ_log）已被 sshfs 编码问题
+    # 在 Windows 上用 mklink /J C:\WCKJ_log "C:\冯子东\WCKJ_log" 创建了无中文 junction
+    "公司电脑|solavie|100.121.50.126|22|C:/WCKJ_log|tailscale"
 )
