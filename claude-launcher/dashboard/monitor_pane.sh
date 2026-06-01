@@ -228,15 +228,31 @@ render_mac_status() {
     # 行1: CPU + MEM + 网速 + 会话时间
     # 行2: 模型 + Token + Claude版本
     # 行3: Solavie版本
-    printf '\033[2J\033[H  %b💻 CPU %s %s%%   %b💾 MEM %s %s%%   %b📡 ↓%s  ↑%s   %b⏱ %s%b\n  %b🤖 %s   %b📊 %s tok   %b🏷️  %s%b\n  %b🎀 Solavie %s%b' \
-        "$CYAN" "$cpu_bar" "$cpu" \
-        "$PURPLE" "$mem_bar" "$mem" \
-        "$GREEN" "$in_fmt" "$out_fmt" \
-        "$GRAY" "$elapsed" "$RST" \
-        "$YELLOW" "$model_info" \
-        "$BLUE" "$(format_number "$total_output")" \
-        "$GRAY" "$claude_ver" "$RST" \
-        "$CYAN" "$solavie_ver" "$RST"
+    # 固定列宽对齐 emoji：Col1=21 Col2=22 Col3=24 自适应列
+    local c1=21 c2=22 c3=24
+    local cpu_cell mem_cell net_cell time_cell
+    local model_cell token_cell ver_cell solavie_cell
+
+    cpu_cell=$(printf "%-${c1}s" "💻 CPU $cpu_bar $cpu%")
+    mem_cell=$(printf "%-${c2}s" "💾 MEM $mem_bar $mem%")
+    net_cell=$(printf "%-${c3}s" "📡 ↓$in_fmt  ↑$out_fmt")
+    time_cell="⏱ $elapsed"
+
+    model_cell=$(printf "%-${c1}s" "🤖 $model_info")
+    token_cell=$(printf "%-${c2}s" "📊 $(format_number "$total_output") tok")
+    ver_cell=$(printf "%-${c3}s" "🏷️  $claude_ver")
+
+    solavie_cell=$(printf "%-$((c1+1))s" "🎀 Solavie $solavie_ver")
+
+    printf '\033[2J\033[H  %b%s%b %b%s%b %b%s%b %s\n  %b%s%b %b%s%b %b%s\n  %b%s' \
+        "$CYAN" "$cpu_cell" "$RST" \
+        "$PURPLE" "$mem_cell" "$RST" \
+        "$GREEN" "$net_cell" "$RST" \
+        "$time_cell" \
+        "$YELLOW" "$model_cell" "$RST" \
+        "$BLUE" "$token_cell" "$RST" \
+        "$GRAY" "$ver_cell" \
+        "$CYAN" "$solavie_cell"
 }
 
 # ── 主循环 ─────────────────────────────────────────────────────────────────
