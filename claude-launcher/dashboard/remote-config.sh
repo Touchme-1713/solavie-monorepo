@@ -16,22 +16,35 @@ REMOTE_MOUNT_BASE="$HOME/Projects/remote"
 # 字段说明：
 #   1. 设备名      — 用于 mount/umount/connect/disconnect 命令的别名
 #   2. SSH用户     — SSH 登录用户名
-#   3. IP地址      — 设备局域网 IP
+#   3. IP地址      — 设备 IP（局域网 192.168.x.x 或 Tailscale 100.x.x.x）
 #   4. SSH端口     — SSH 端口（通常 22）
 #   5. 远程路径    — 要挂载的远程绝对路径
-#   6. MAC地址     — 设备网卡 MAC（小写，冒号分隔）
-#                    连接前会通过 ARP 表验证，不匹配则拒绝连接
+#   6. MAC地址     — 安全验证字段，取值取决于网络类型：
+#                    • 局域网设备 → MAC 地址（小写冒号分隔，如 aa:bb:cc:dd:ee:ff）
+#                      连接前通过 ARP 表验证，防止仿冒
+#                    • Tailscale 设备 → 填 "tailscale"
+#                      跳过 MAC 验证，改用 tailscale ping 确认可达性
 #
 # SSH 密钥：默认使用 ~/.ssh/id_rsa
 # 可在 ~/.ssh/config 中按 Host 配置特定密钥
 #
-# 如何获取远程设备的 MAC 地址：
+# 如何获取局域网设备的 MAC 地址：
 #   在远程设备上运行：ip link（Linux）或 ifconfig（macOS/Linux）
 #   或在本地：ping <IP> && arp -a | grep "<IP>"
+#
+# Tailscale 提示：
+#   • 第 6 个字段填 "tailscale" 即可跳过 MAC 验证
+#   • 确保本地已安装 Tailscale 并登录：tailscale status
+#   • Tailscale 设备间 SSH 默认通过 TS key 认证，无需额外配置
 #
 # ── 示例（去掉 # 即可启用） ──
 
 REMOTE_DEVICES=(
+    # ── 局域网设备（需 MAC 验证） ──
     # "devbox|alice|192.168.1.100|22|/data/projects|aa:bb:cc:dd:ee:ff"
     # "nas|bob|192.168.1.101|22|/volume1/data|11:22:33:44:55:66"
+
+    # ── Tailscale 虚拟局域网设备 ──
+    # "pi4|pi|100.88.12.34|22|/home/pi/projects|tailscale"
+    # "server|deploy|100.72.56.78|22|/srv/data|tailscale"
 )

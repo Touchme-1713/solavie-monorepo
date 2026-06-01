@@ -29,13 +29,66 @@ GRAY='\033[90m'
 NC='\033[0m'
 
 # ============================================================================
+# 🌐 Tailscale 检测
+# ============================================================================
+
+# 判断 IP 是否为 Tailscale 网段（CGNAT 100.x.x.x）
+is_tailscale_ip() {
+    local ip="$1"
+    # Tailscale 使用 100.64.0.0/10 网段，即 100.x.x.x
+    [[ "$ip" =~ ^100\.([0-9]{1,3}\.){2}[0-9]{1,3}$ ]]
+}
+
+# 判断配置中是否标记为 Tailscale 设备
+is_tailscale_device() {
+    local mac="$1"
+    [ "$mac" = "tailscale" ]
+}
+
+# Tailscale 连通性检查
+tailscale_ping_check() {
+    local ip="$1"
+    local name="${2:-$ip}"
+
+    echo -e "${CYAN}🔵 正在通过 Tailscale 检测 $name ($ip) ...${NC}"
+
+    # 先确认 tailscale 是否在运行
+    if ! command -v tailscale &>/dev/null; then
+        echo -e "${RED}❌ 未找到 tailscale 命令，请先安装：brew install tailscale${NC}"
+        return 1
+    fi
+
+    if ! tailscale status 2>/dev/null | grep -qF "$ip"; then
+        echo -e "${YELLOW}⚠️  $ip 未出现在 Tailscale 设备列表中${NC}"
+        echo -e "  运行 ${CYAN}tailscale status${NC} 查看当前在线设备"
+        return 1
+    fi
+
+    # 用 tailscale ping 确认可达（走 DERP 中继也能通）
+    if tailscale ping -c 1 --timeout 3s "$ip" &>/dev/null; then
+        echo -e "${GREEN}✅ Tailscale 可达: $name ($ip)${NC}"
+        return 0
+    else
+        echo -e "${RED}❌ Tailscale 无法到达 $ip${NC}"
+        echo -e "  ${YELLOW}💡 检查设备是否在线、是否登录同一 Tailnet${NC}"
+        return 1
+    fi
+}
+
+# ============================================================================
 # 🔍 MAC 地址验证（核心安全逻辑）
 # ============================================================================
 
 verify_mac() {
     local ip="$1" expected_mac="$2"
 
-    # 先 ping 让 ARP 表刷新
+    # ── Tailscale 设备：跳过 ARP/MAC 验证，用 tailscale ping ──
+    if is_tailscale_ip "$ip" || is_tailscale_device "$expected_mac"; then
+        tailscale_ping_check "$ip" || return 1
+        return 0
+    fi
+
+    # ── 局域网设备：ARP + MAC 双重验证 ──
     ping -c 1 -W 2 "$ip" &>/dev/null || true
 
     # 从 ARP 表获取实际 MAC
@@ -221,47 +274,76 @@ cmd_status() {
     if [ ${#REMOTE_DEVICES[@]} -eq 0 ]; then
         echo -e "  ${YELLOW}(未配置任何远程设备)${NC}"
         echo -e "  编辑 ${GRAY}remote-config.sh${NC} 添加设备喵～"
-        return 0
+        echo ""
+    else
+        for entry in "${REMOTE_DEVICES[@]}"; do
+            IFS='|' read -r name user ip port path mac <<< "$(parse_device "$entry")"
+            local mount_point="$REMOTE_MOUNT_BASE/$name"
+            local is_ts=false
+            is_tailscale_ip "$ip" || is_tailscale_device "$mac" && is_ts=true
+
+            # 检查挂载状态
+            local mounted=false
+            mount | grep -qF "$mount_point" && mounted=true
+
+            # 检查 SSH ControlMaster 连接
+            local ssh_alive=false
+            ssh -O check -o ControlPath="$CONTROL_PATH" "${user}@${ip}" 2>/dev/null && ssh_alive=true
+
+            # 在线检测（Tailscale 用 ts ping，局域网用普通 ping）
+            local online=false
+            if $is_ts; then
+                tailscale ping -c 1 --timeout 2s "$ip" &>/dev/null && online=true
+            else
+                ping -c 1 -W 1 "$ip" &>/dev/null && online=true
+            fi
+
+            local icon net_tag status_txt
+            $is_ts && net_tag=" 🔵TS" || net_tag=""
+
+            if $mounted; then
+                icon="🟢"
+                status_txt="已挂载${net_tag}"
+            elif $ssh_alive; then
+                icon="🟡"
+                status_txt="SSH 已连接${net_tag}"
+            elif $online; then
+                icon="🔵"
+                status_txt="在线（未连接）"
+            else
+                icon="⚫"
+                status_txt="离线"
+            fi
+
+            echo -e "  ${icon} ${CYAN}${name}${NC} (${user}@${ip}:${port})"
+            echo -e "     📂 ${path}"
+            if $is_ts; then
+                echo -e "     🖥️  🌐 Tailscale 设备（无需 MAC 验证）"
+            else
+                echo -e "     🖥️  期望 MAC: ${mac}"
+            fi
+            $mounted && echo -e "     📍 本地: ${mount_point}"
+            echo -e "     状态: ${status_txt}"
+            echo ""
+        done
     fi
 
-    for entry in "${REMOTE_DEVICES[@]}"; do
-        IFS='|' read -r name user ip port path mac <<< "$(parse_device "$entry")"
-        local mount_point="$REMOTE_MOUNT_BASE/$name"
-
-        # 检查挂载状态
-        local mounted=false
-        mount | grep -qF "$mount_point" && mounted=true
-
-        # 检查 SSH ControlMaster 连接
-        local ssh_alive=false
-        ssh -O check -o ControlPath="$CONTROL_PATH" "${user}@${ip}" 2>/dev/null && ssh_alive=true
-
-        # ARP 检测设备在线
-        local online=false
-        ping -c 1 -W 1 "$ip" &>/dev/null && online=true
-
-        local icon status_txt
-        if $mounted; then
-            icon="🟢"
-            status_txt="已挂载"
-        elif $ssh_alive; then
-            icon="🟡"
-            status_txt="SSH 已连接"
-        elif $online; then
-            icon="🔵"
-            status_txt="在线（未连接）"
-        else
-            icon="⚫"
-            status_txt="离线"
+    # ── Tailscale 网络状态概览 ──
+    if command -v tailscale &>/dev/null; then
+        local ts_devices
+        ts_devices=$(tailscale status 2>/dev/null | head -20) || true
+        if [ -n "$ts_devices" ]; then
+            local ts_count
+            ts_count=$(echo "$ts_devices" | grep -v '^#' | wc -l | tr -d ' ')
+            local ts_self
+            ts_self=$(echo "$ts_devices" | head -1 | awk '{print $2}')
+            echo -e "${CYAN}🔵 Tailscale 网络概览${NC}"
+            echo -e "  ${GRAY}Tailnet 设备总数: ${ts_count}${NC}"
+            echo -e "  ${GRAY}本机在 Tailnet 名: ${ts_self}${NC}"
+            echo -e "  运行 ${CYAN}tailscale status${NC} 查看全部设备"
         fi
-
-        echo -e "  ${icon} ${CYAN}${name}${NC} (${user}@${ip}:${port})"
-        echo -e "     📂 ${path}"
-        echo -e "     🖥️  期望 MAC: ${mac}"
-        $mounted && echo -e "     📍 本地: ${mount_point}"
-        echo -e "     状态: ${status_txt}"
         echo ""
-    done
+    fi
 
     echo -e "${GRAY}使用: $0 <mount|umount|connect|disconnect> <设备名>${NC}"
 }
@@ -284,6 +366,16 @@ cmd_status_line() {
             return
         fi
     done
+
+    # 无挂载设备时，看 tailscale 有没有在线
+    if command -v tailscale &>/dev/null; then
+        local ts_online
+        ts_online=$(tailscale status 2>/dev/null | grep -v '^#' | grep -v '($' | wc -l | tr -d ' ') || true
+        if [ -n "$ts_online" ] && [ "$ts_online" -gt 0 ]; then
+            echo "🌐 Tailscale 在线 · ${ts_online} 设备"
+            return
+        fi
+    fi
 
     echo "🌐 远程设备：未连接"
 }
@@ -324,11 +416,20 @@ case "${1:-}" in
         echo "  status              📋 查看全部设备状态"
         echo "  status-line         📊 单行状态（给仪表盘用）"
         echo ""
+        echo ""
         if [ ${#REMOTE_DEVICES[@]} -gt 0 ]; then
             echo "已配置设备: ${#REMOTE_DEVICES[@]} 个"
             for entry in "${REMOTE_DEVICES[@]}"; do
                 echo "  - ${entry%%|*}"
             done
+        else
+            echo -e "  ${YELLOW}（未配置任何远程设备）${NC}"
+            echo "  编辑 remote-config.sh 添加设备喵～"
+            if command -v tailscale &>/dev/null; then
+                echo ""
+                echo -e "  ${CYAN}🔵 检测到已安装 Tailscale${NC}"
+                echo "  在配置中将第 6 个字段设为 tailscale 即可跳过 MAC 验证"
+            fi
         fi
         ;;
 esac
