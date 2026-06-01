@@ -188,6 +188,37 @@ format_speed() {
     fi
 }
 
+# ── 视觉宽度填充（按 emoji 实际占宽对齐） ──────────────────────────────────
+
+pad_visual() {
+    local str="$1" target=$2
+    local w
+    w=$(python3 -c "
+s = '''$str'''
+w = 0
+for ch in s:
+    cp = ord(ch)
+    if 0xfe00 <= cp <= 0xfe0f:
+        w += 0          # 变体选择符（如 🏷 后的 ️）零宽度
+    elif (0x2e80 <= cp <= 0x9fff        # CJK 统一表意 / 部首
+       or 0xac00 <= cp <= 0xd7af        # 韩文音节
+       or 0xf900 <= cp <= 0xfaff        # CJK 兼容
+       or 0xff01 <= cp <= 0xff60        # 全角形式
+       or 0x1f000 <= cp <= 0x1ffff      # 表情 / 麻将 / 扑克
+       or 0x20000 <= cp <= 0x2ffff):    # CJK 扩展 B
+        w += 2
+    else:
+        w += 1
+print(w)
+" 2>/dev/null || echo "${#str}")
+    if [ "$w" -lt "$target" ]; then
+        local pad=$((target - w))
+        printf '%s%*s' "$str" "$pad" ""
+    else
+        printf '%s' "$str"
+    fi
+}
+
 # ── 渲染 3 行 Mac 状态 ─────────────────────────────────────────────────────
 
 render_mac_status() {
@@ -228,21 +259,21 @@ render_mac_status() {
     # 行1: CPU + MEM + 网速 + 会话时间
     # 行2: 模型 + Token + Claude版本
     # 行3: Solavie版本
-    # 固定列宽对齐 emoji：Col1=21 Col2=22 Col3=24 自适应列
-    local c1=21 c2=22 c3=24
+    # 统一列宽对齐 emoji：所有 widget 按视觉宽度填至 SLOT
+    local SLOT=25
     local cpu_cell mem_cell net_cell time_cell
     local model_cell token_cell ver_cell solavie_cell
 
-    cpu_cell=$(printf "%-${c1}s" "💻 CPU $cpu_bar $cpu%")
-    mem_cell=$(printf "%-${c2}s" "💾 MEM $mem_bar $mem%")
-    net_cell=$(printf "%-${c3}s" "📡 ↓$in_fmt  ↑$out_fmt")
+    cpu_cell=$(pad_visual "💻 CPU $cpu_bar $cpu%" $SLOT)
+    mem_cell=$(pad_visual "💾 MEM $mem_bar $mem%" $SLOT)
+    net_cell=$(pad_visual "📡 ↓$in_fmt  ↑$out_fmt" $SLOT)
     time_cell="⏱ $elapsed"
 
-    model_cell=$(printf "%-${c1}s" "🤖 $model_info")
-    token_cell=$(printf "%-${c2}s" "📊 $(format_number "$total_output") tok")
-    ver_cell=$(printf "%-${c3}s" "🏷️  $claude_ver")
+    model_cell=$(pad_visual "🤖 $model_info" $SLOT)
+    token_cell=$(pad_visual "📊 $(format_number "$total_output") tok" $SLOT)
+    ver_cell=$(pad_visual "🏷️  $claude_ver" $SLOT)
 
-    solavie_cell=$(printf "%-$((c1+1))s" "🎀 Solavie $solavie_ver")
+    solavie_cell=$(pad_visual "🎀 Solavie $solavie_ver" $SLOT)
 
     printf '\033[2J\033[H  %b%s%b %b%s%b %b%s%b %s\n  %b%s%b %b%s%b %b%s\n  %b%s' \
         "$CYAN" "$cpu_cell" "$RST" \
