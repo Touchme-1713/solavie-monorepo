@@ -70,16 +70,27 @@ while true; do
     fi
 
     # ── 日志 ────────────────────────────────
-    # 留底部 3 行给状态栏
-    log_rows=$((rows - used - 4))
-    [ "$log_rows" -lt 2 ] && log_rows=2
+    # 留底部 4 行给状态栏
+    # 自下而上排版：先预读日志确定行数，空白填充放在上面
+    local max_log_rows=$((rows - used - 4))
+    [ "$max_log_rows" -lt 0 ] && max_log_rows=0
+    mapfile -t logs < <(tail -"$max_log_rows" "$LOG_FILE" 2>/dev/null)
+    local actual_log_lines=${#logs[@]}
 
     sep_len=$((W - 13))
     sep=$(printf '%*s' "$sep_len" '' | tr ' ' '─')
     printf '%b  ├─── log ──── %s┤%b\n' "$C_BORDER" "$sep" "$RST"
     used=$((used + 1))
 
-    mapfile -t logs < <(tail -"$log_rows" "$LOG_FILE" 2>/dev/null)
+    # ── 空白填充（上面留空，日志贴底） ──
+    local filler_count=$((rows - 4 - used - actual_log_lines))
+    [ "$filler_count" -lt 0 ] && filler_count=0
+    for ((i = 0; i < filler_count; i++)); do
+        printf '%b  │%b\n' "$C_BORDER" "$RST"
+        used=$((used + 1))
+    done
+
+    # ── 日志内容 ──
     for line in "${logs[@]}"; do
         clean=$(echo "$line" | sed 's/[✅✏️🔍📂🔄🎀💻🐱]//g')
         if [[ "$line" == *"[DONE]"* ]]; then
@@ -89,12 +100,6 @@ while true; do
         else
             printf '%b  │  %b%s%b\n' "$C_BORDER" "$C_INFO" "$clean" "$RST"
         fi
-        used=$((used + 1))
-    done
-
-    # ── 填充空白日志行 ───────────────────────
-    for ((i = used; i < rows - 4; i++)); do
-        printf '%b  │%b\n' "$C_BORDER" "$RST"
         used=$((used + 1))
     done
 
