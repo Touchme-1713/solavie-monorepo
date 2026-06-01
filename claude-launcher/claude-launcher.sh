@@ -61,6 +61,10 @@ echo -e "  ${GREEN}✦ 启动 tmux 会话...${NC}"
 # 加载配置（两个布局参数：LAYOUT_BOTTOM_PCT, LAYOUT_P0_PCT）
 source "$SCRIPT_DIR/dashboard/config.sh" >/dev/null 2>&1 || true
 
+# 布局参数兜底（config.sh 可能加载失败）
+LAYOUT_MIN_LEFT="${LAYOUT_MIN_LEFT:-30}"
+LAYOUT_MIN_RIGHT="${LAYOUT_MIN_RIGHT:-60}"
+
 # 获取终端行列数
 read -r term_h term_w <<< "$(stty size 2>/dev/null)"
 term_w=${term_w:-120}
