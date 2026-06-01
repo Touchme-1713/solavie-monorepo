@@ -188,62 +188,6 @@ format_speed() {
     fi
 }
 
-# ── 视觉宽度填充（按 emoji 实际占宽对齐） ──────────────────────────────────
-
-pad_visual() {
-    local str="$1" target=$2
-    local w
-    w=$(python3 -c "
-s = '''$str'''
-w = 0
-for ch in s:
-    cp = ord(ch)
-    if 0xfe00 <= cp <= 0xfe0f:
-        w += 0          # 变体选择符（如 🏷 后的 ️）零宽度
-    elif (0x2e80 <= cp <= 0x9fff        # CJK 统一表意 / 部首
-       or 0xac00 <= cp <= 0xd7af        # 韩文音节
-       or 0xf900 <= cp <= 0xfaff        # CJK 兼容
-       or 0xff01 <= cp <= 0xff60        # 全角形式
-       or 0x1f000 <= cp <= 0x1ffff      # 表情 / 麻将 / 扑克
-       or 0x20000 <= cp <= 0x2ffff):    # CJK 扩展 B
-        w += 2
-    else:
-        w += 1
-print(w)
-" 2>/dev/null || echo "${#str}")
-    if [ "$w" -lt "$target" ]; then
-        local pad=$((target - w))
-        printf '%s%*s' "$str" "$pad" ""
-    else
-        printf '%s' "$str"
-    fi
-}
-
-# ── 两端对齐填充（emoji 靠左，数值靠右） ─────────────────────────────────
-
-justify() {
-    local left="$1" right="$2" target=$3
-    local lw rw pad
-    read -r lw rw <<< "$(python3 -c "
-import sys
-def vw(s):
-    w=0
-    for ch in s:
-        cp=ord(ch)
-        if 0xfe00<=cp<=0xfe0f: w+=0
-        elif (0x2e80<=cp<=0x9fff or 0xac00<=cp<=0xd7af or 0xf900<=cp<=0xfaff
-           or 0xff01<=cp<=0xff60 or 0x1f000<=cp<=0x1ffff or 0x20000<=cp<=0x2ffff): w+=2
-        else: w+=1
-    return w
-l = '''$left'''
-r = '''$right'''
-print(vw(l), vw(r))
-" 2>/dev/null || echo "0 0")"
-    pad=$((target - lw - rw))
-    [ "$pad" -lt 0 ] && pad=0
-    printf '%s%*s%s' "$left" "$pad" "" "$right"
-}
-
 # ── 渲染 3 行 Mac 状态 ─────────────────────────────────────────────────────
 
 render_mac_status() {
@@ -283,33 +227,16 @@ render_mac_status() {
 
     # 行1: CPU + MEM + 网速
     # 行2: 模型 + Token + 会话时间
-    # 行3: Solavie版本 + Claude版本
-    # 两端对齐：emoji 靠左，数值/单位靠右，中间留白撑满 SLOT
-    local SLOT=25
-    local cpu_cell mem_cell net_cell
-    local model_cell token_cell time_cell
-    local solavie_cell ver_cell
-
-    cpu_cell=$(justify "💻 CPU $cpu_bar" "$cpu%" $SLOT)
-    mem_cell=$(justify "💾 MEM $mem_bar" "$mem%" $SLOT)
-    net_cell=$(justify "📡 ↓$in_fmt" "↑$out_fmt" $SLOT)
-
-    model_cell=$(justify "🤖" "$model_info" $SLOT)
-    token_cell=$(justify "📊" "$(format_number "$total_output") tok" $SLOT)
-    time_cell=$(justify "⏱" "$elapsed" $SLOT)
-
-    solavie_cell=$(justify "🎀" "Solavie $solavie_ver" $SLOT)
-    ver_cell=$(justify "🏷️" "$claude_ver" $SLOT)
-
-    printf '\033[2J\033[H  %b%s%b %b%s%b %b%s\n  %b%s%b %b%s%b %s\n  %b%s %b%s' \
-        "$CYAN" "$cpu_cell" "$RST" \
-        "$PURPLE" "$mem_cell" "$RST" \
-        "$GREEN" "$net_cell" \
-        "$YELLOW" "$model_cell" "$RST" \
-        "$BLUE" "$token_cell" "$RST" \
-        "$time_cell" \
-        "$CYAN" "$solavie_cell" \
-        "$GRAY" "$ver_cell"
+    # 行3: Solavie + Claude版本
+    printf '\033[2J\033[H  %b💻 CPU %s %s%%   %b💾 MEM %s %s%%   %b📡 ↓%s  ↑%s\n  %b🤖 %s   %b📊 %s tok   ⏱ %s\n  %b🎀 Solavie %s   🏷️  %s' \
+        "$CYAN" "$cpu_bar" "$cpu" \
+        "$PURPLE" "$mem_bar" "$mem" \
+        "$GREEN" "$in_fmt" "$out_fmt" \
+        "$YELLOW" "$model_info" \
+        "$BLUE" "$(format_number "$total_output")" \
+        "$elapsed" \
+        "$CYAN" "$solavie_ver" \
+        "$claude_ver"
 }
 
 # ── 主循环 ─────────────────────────────────────────────────────────────────
