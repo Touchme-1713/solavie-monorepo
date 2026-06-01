@@ -47,4 +47,8 @@ REMOTE_DEVICES=(
     # ── Tailscale 虚拟局域网设备 ──
     # "pi4|pi|100.88.12.34|22|/home/pi/projects|tailscale"
     # "server|deploy|100.72.56.78|22|/srv/data|tailscale"
+
+    # ── 公司电脑 (wuce32 · Windows) ──
+    # 路径格式：/C:/xxx 是 SSHFS/SFTP 兼容 Windows 路径的写法
+    "公司电脑|solavie|100.121.50.126|22|/C:/冯子东/WCKJ_log|tailscale"
 )
