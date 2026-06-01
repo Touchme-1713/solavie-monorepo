@@ -97,14 +97,23 @@ tmux split-window -h -p $right_pct
 # 对调 pane 1 和 pane 2 的位置，让编号按自然顺序排列
 tmux swap-pane -d -s 1 -t 2
 
-# 布局（3 个原生 tmux 窗格，~1:2 上下比）:
-#   pane 0 = 顶左 → 🐱 猫娘像素帧（${p0_cols}ch × ${top_rows}行）
-#   pane 1 = 顶右 → 📊 系统监控（自适应填满）
-#   pane 2 = 底   → 💬 Claude Code（全宽 ${bot_rows} 行 ≈ ${bot_pct}%）
+# ── 第3步：pane1 纵向分割 — 上(pane1a Mac状态) / 下(pane1b 预留) ──
+p1b_pct=$((100 - P1_TOP_PCT))
+tmux select-pane -t 1
+tmux split-window -v -p $p1b_pct
+
+# 布局（4 个原生 tmux 窗格）:
+#   pane 0 = 顶左      → 🐱 猫娘像素帧（${p0_cols}ch）
+#   pane 1 = 顶右上    → 💻 Mac 状态（pane1a）
+#   pane 2 = 底        → 💬 Claude Code（全宽 ${bot_rows} 行 ≈ ${bot_pct}%）
+#   pane 3 = 顶右下    → ⏳ 第二部分（pane1b，预留）
+
+chmod +x "$SCRIPT_DIR/dashboard/pane1b.sh" 2>/dev/null || true
 
 # 发送启动命令
 tmux send-keys -t "$SESSION_NAME:claude.0" "bash '$CATGIRL_SCRIPT'" Enter
 tmux send-keys -t "$SESSION_NAME:claude.1" "bash '$MONITOR_SCRIPT'" Enter
+tmux send-keys -t "$SESSION_NAME:claude.3" "bash '$SCRIPT_DIR/dashboard/pane1b.sh'" Enter
 
 # 底栏等待一下后启动 Claude Code
 sleep 0.8
@@ -115,8 +124,9 @@ tmux set-option -t "$SESSION_NAME" status off          # 隐藏 tmux 状态栏�
 tmux set-option -t "$SESSION_NAME" pane-border-status top
 tmux set-option -t "$SESSION_NAME" pane-border-format " #{pane_index} "
 tmux select-pane -t "$SESSION_NAME:claude.0" -T "🐱 猫娘动画"
-tmux select-pane -t "$SESSION_NAME:claude.1" -T "📊 系统监控"
+tmux select-pane -t "$SESSION_NAME:claude.1" -T "💻 Mac 状态"
 tmux select-pane -t "$SESSION_NAME:claude.2" -T "💬 Claude Code"
+tmux select-pane -t "$SESSION_NAME:claude.3" -T "⏳ 第二部分"
 tmux set-option -t "$SESSION_NAME" mouse on            # 启用鼠标支持：悬停/翻页时滚轮随窗格
 
 # 焦点默认给 Claude 窗格（底栏），触控板双指滑动即可浏览对话历史
@@ -125,8 +135,9 @@ tmux select-pane -t "$SESSION_NAME:claude.2"
 # ── 启动后提醒 ───────────────────────────────────────────────────────
 echo -e "  ${GREEN}✦ 已启动！${NC}"
 echo -e "  ${CYAN}  ┌─────────────────────────────────${NC}"
-echo -e "  ${CYAN}  │ 🐱 猫娘动画  📊 系统监控${NC}"
-echo -e "  ${CYAN}  │ 💬 Claude Code${NC}"
+echo -e "  ${CYAN}  │ 🐱 猫娘动画  💻 Mac状态${NC}"
+echo -e "  ${CYAN}  │ ⏳ 第二部分${NC}"
+	echo -e "  ${CYAN}  │ 💬 Claude Code${NC}"
 echo -e "  ${CYAN}  │${NC}"
 echo -e "  ${CYAN}  │ 退出: 关闭 tmux 窗口即可${NC}"
 echo -e "  ${CYAN}  │ 重启: Ctrl+C 重新运行本脚本${NC}"

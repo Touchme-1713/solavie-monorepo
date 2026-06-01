@@ -1,0 +1,1147 @@
+#!/usr/bin/env python3
+"""🎀 小索伴生工具 (Solavie Butler Companion) — 灵感捕获 · 提醒 · 日志
+
+用法:
+  cv idea <text>         记录灵感
+  cv idea ls [--tag T]   查看灵感列表
+  cv idea rm <id>        删除灵感
+  cv remind <text> [时间] [--project P] [--priority P] 设置提醒
+                          类型自动判断: 有时间→临期 有周期→定期 无时间→挂起
+                          时间: +30m / 2026-06-01 / weekly@tue 10:00
+  cv remind ls           查看提醒 (按类型+项目分组)
+  cv remind done <id>    标记完成
+  cv remind rm <id>      删除提醒
+  cv today               今日概览
+  cv log <text>          记日记
+  cv project <name> <desc>  记录项目野心
+  cv project ls          查看项目清单
+  cv project rm <id>     删除项目
+  cv summary             生成摘要
+  cv check               检查到期提醒 (供 launchd 调用)
+  cv help                显示帮助
+"""
+
+import json
+import os
+import random
+import re
+import subprocess
+import sys
+from datetime import datetime, timedelta
+
+# ── 路径 ──────────────────────────────────────────────────
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+
+VAULT_FILE = os.path.join(DATA_DIR, "vault.json")
+REMINDERS_FILE = os.path.join(DATA_DIR, "reminders.json")
+JOURNAL_FILE = os.path.join(DATA_DIR, "journal.json")
+PROJECTS_FILE = os.path.join(DATA_DIR, "projects.json")
+SUMMARY_FILE = os.path.join(DATA_DIR, "summary.json")
+CONFIG_FILE = os.path.join(DATA_DIR, "config.json")
+
+os.makedirs(DATA_DIR, exist_ok=True)
+
+# ── 颜色 (终端友好) ──────────────────────────────────────
+class C:
+    BOLD = "\033[1m"
+    DIM = "\033[2m"
+    GREEN = "\033[92m"
+    YELLOW = "\033[93m"
+    RED = "\033[91m"
+    CYAN = "\033[96m"
+    MAGENTA = "\033[95m"
+    RESET = "\033[0m"
+
+
+# ── 数据读写 ─────────────────────────────────────────────
+
+
+def load_json(path, default=None):
+    """安全加载 JSON，文件损坏时备份 + 重置"""
+    if not os.path.exists(path):
+        return default if default is not None else {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (json.JSONDecodeError, OSError):
+        # 备份损坏文件
+        backup = path + ".bak." + datetime.now().strftime("%Y%m%d%H%M%S")
+        try:
+            os.rename(path, backup)
+            print(f"{C.DIM}⚠ 数据文件损坏，已备份至 {backup}{C.RESET}", file=sys.stderr)
+        except OSError:
+            pass
+        return default if default is not None else {}
+
+
+def save_json(path, data):
+    """安全写入 JSON"""
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+# 全局自增计数器，保证同一秒内的 ID 唯一
+def gen_id(prefix):
+    """生成唯一短 ID，eg: v260531181401123"""
+    ts = datetime.now().strftime("%y%m%d%H%M%S")
+    rand = random.randint(100, 999)
+    return f"{prefix}{ts}{rand}"
+
+
+def now_iso():
+    return datetime.now().isoformat()
+
+
+# ── 数据初始化 ───────────────────────────────────────────
+
+
+def ensure_data_files():
+    """确保所有数据文件存在且结构完整"""
+    defaults = {
+        VAULT_FILE: {"ideas": []},
+        REMINDERS_FILE: {"reminders": []},
+        JOURNAL_FILE: {"entries": []},
+        PROJECTS_FILE: {"projects": []},
+        CONFIG_FILE: {"notify_cmd": "osascript"},
+    }
+    for path, default in defaults.items():
+        if not os.path.exists(path):
+            save_json(path, default)
+
+
+# ── macOS 通知 ──────────────────────────────────────────
+
+
+def send_notification(title, message):
+    """通过 macOS 通知中心发送提醒"""
+    # 转义双引号
+    msg = message.replace('"', '\\"')
+    t = title.replace('"', '\\"')
+    script = f'display notification "{msg}" with title "{t}" sound name "default"'
+    try:
+        subprocess.run(
+            ["osascript", "-e", script],
+            capture_output=True,
+            timeout=5,
+        )
+    except subprocess.TimeoutExpired:
+        pass
+    except FileNotFoundError:
+        print(f"{C.DIM}⚠ osascript 不可用，跳过通知{C.RESET}", file=sys.stderr)
+
+
+# ── 时间解析 ────────────────────────────────────────────
+
+
+def parse_time(when):
+    """解析时间表达式，返回 datetime 对象或 None"""
+    # +30m / +2h / +1d
+    m = re.fullmatch(r"\+(\d+)([mhd])", when.strip())
+    if m:
+        n, unit = int(m.group(1)), m.group(2)
+        delta_map = {
+            "m": timedelta(minutes=n),
+            "h": timedelta(hours=n),
+            "d": timedelta(days=n),
+        }
+        return datetime.now() + delta_map[unit]
+
+    # YYYY-MM-DD HH:MM
+    m = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})", when.strip())
+    if m:
+        return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)),
+                         int(m.group(4)), int(m.group(5)))
+
+    # YYYY-MM-DD
+    m = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", when.strip())
+    if m:
+        return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)), 9, 0)
+
+    return None
+
+
+def fmt_time(dt):
+    """格式化时间为友好字符串"""
+    now = datetime.now()
+    delta = dt - now
+    if delta.total_seconds() < 60:
+        return "马上"
+    if delta.total_seconds() < 3600:
+        return f"{int(delta.total_seconds() // 60)} 分钟后"
+    if delta.total_seconds() < 86400:
+        return f"{int(delta.total_seconds() // 3600)} 小时后"
+    days = int(delta.total_seconds() // 86400)
+    return f"{days} 天后" if days <= 30 else dt.strftime("%m月%d日")
+
+
+def fmt_relative(dt):
+    """计算相对当前时间的描述 (过期多久/还有多久)"""
+    now = datetime.now()
+    delta = dt - now
+    total_seconds = abs(delta.total_seconds())
+    prefix = "过期" if delta.total_seconds() < 0 else "还有"
+
+    if total_seconds < 60:
+        return f"{prefix}不到1分钟"
+    if total_seconds < 3600:
+        mins = int(total_seconds // 60)
+        return f"{prefix}{mins}分钟"
+    if total_seconds < 86400:
+        hours = int(total_seconds // 3600)
+        mins = int((total_seconds % 3600) // 60)
+        return f"{prefix}{hours}小时{mins}分" if mins else f"{prefix}{hours}小时"
+    days = int(total_seconds // 86400)
+    return f"{prefix}{days}天"
+
+
+def now_tag():
+    """返回当前时间标签，eg: [05-31 15:00]"""
+    return datetime.now().strftime("[%m-%d %H:%M]")
+
+
+# ── 项目与周期解析 ──────────────────────────────────────
+
+# 三大项目短名 → 显示名映射
+PROJECT_NAMES = {
+    "solavie": "小索升级",
+    "wuce": "武测事务",
+    "newproject": "新项目规划",
+    "general": "其他",
+}
+
+def resolve_project(name):
+    """解析项目名称，返回标准短名"""
+    if not name:
+        return "general"
+    name = name.strip().lower()
+    ALIASES = {
+        "solavie": "solavie", "小索升级": "solavie", "小索": "solavie",
+        "wuce": "wuce", "武测": "wuce", "武测事务": "wuce",
+        "newproject": "newproject", "new-projects": "newproject",
+        "新项目": "newproject", "新项目规划": "newproject",
+        "general": "general", "其他": "general",
+    }
+    return ALIASES.get(name, "general")
+
+
+def fmt_project(pname):
+    """短名 → 显示名"""
+    return PROJECT_NAMES.get(pname, pname)
+
+
+def parse_schedule(spec):
+    """解析周期表达式 → 人类可读描述"""
+    spec = spec.strip().lower()
+    m = re.fullmatch(r"weekly@(\w+)\s*(?:(\d{2}):(\d{2}))?", spec)
+    if m:
+        hour = int(m.group(2)) if m.group(2) else 9
+        minute = int(m.group(3)) if m.group(3) else 0
+        return f"每周{m.group(1).capitalize()} {hour:02d}:{minute:02d}"
+    m = re.fullmatch(r"daily@(\d{2}):(\d{2})", spec)
+    if m:
+        return f"每天 {m.group(1)}:{m.group(2)}"
+    m = re.fullmatch(r"monthly@(\d+)\s*(?:(\d{2}):(\d{2}))?", spec)
+    if m:
+        hour = int(m.group(2)) if m.group(2) else 9
+        minute = int(m.group(3)) if m.group(3) else 0
+        return f"每月{m.group(1)}日 {hour:02d}:{minute:02d}"
+    return spec
+
+
+def next_occurrence(spec, from_time=None):
+    """根据周期 spec 计算下一次发生时间"""
+    if from_time is None:
+        from_time = datetime.now()
+
+    DAY_MAP = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}
+
+    # weekly@day HH:MM
+    m = re.fullmatch(r"weekly@(\w+)\s*(?:(\d{2}):(\d{2}))?", spec.strip().lower())
+    if m:
+        target = DAY_MAP.get(m.group(1), 0)
+        hour = int(m.group(2)) if m.group(2) else 9
+        minute = int(m.group(3)) if m.group(3) else 0
+        cur = from_time.weekday()
+        ahead = target - cur
+        if ahead <= 0 or (ahead == 0 and (from_time.hour > hour or (from_time.hour == hour and from_time.minute >= minute))):
+            ahead += 7
+        next_dt = from_time + timedelta(days=ahead)
+        return next_dt.replace(hour=hour, minute=minute, second=0, microsecond=0)
+
+    # daily@HH:MM
+    m = re.fullmatch(r"daily@(\d{2}):(\d{2})", spec.strip().lower())
+    if m:
+        hour, minute = int(m.group(1)), int(m.group(2))
+        next_dt = from_time.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        if next_dt <= from_time:
+            next_dt += timedelta(days=1)
+        return next_dt
+
+    # monthly@day HH:MM
+    m = re.fullmatch(r"monthly@(\d+)\s*(?:(\d{2}):(\d{2}))?", spec.strip().lower())
+    if m:
+        day = min(int(m.group(1)), 28)
+        hour = int(m.group(2)) if m.group(2) else 9
+        minute = int(m.group(3)) if m.group(3) else 0
+        try:
+            next_dt = from_time.replace(day=day, hour=hour, minute=minute, second=0, microsecond=0)
+        except ValueError:
+            next_dt = from_time.replace(day=28, hour=hour, minute=minute, second=0, microsecond=0)
+        if next_dt <= from_time:
+            if next_dt.month == 12:
+                next_dt = next_dt.replace(year=next_dt.year + 1, month=1, day=1)
+            else:
+                next_dt = next_dt.replace(month=next_dt.month + 1, day=1)
+            try:
+                next_dt = next_dt.replace(day=min(day, 28))
+            except ValueError:
+                next_dt = next_dt.replace(day=28)
+        return next_dt
+
+    return None
+
+
+# ── IDEA · 灵感 ────────────────────────────────────────
+
+
+def cmd_idea(argv):
+    """cv idea <text> | cv idea ls | cv idea rm <id>"""
+    if not argv:
+        print(f"{C.YELLOW}💡 用法: cv idea <灵感描述>{C.RESET}")
+        print(f"       cv idea ls [--tag T]")
+        print(f"       cv idea rm <id>")
+        return 2
+
+    sub = argv[0]
+
+    # ── 查看列表 ──
+    if sub == "ls":
+        data = load_json(VAULT_FILE, {"ideas": []})
+        ideas = data["ideas"]
+        tag = None
+        if len(argv) > 1 and argv[1] == "--tag" and len(argv) > 2:
+            tag = argv[2]
+        if tag:
+            ideas = [i for i in ideas if tag in i.get("tags", [])]
+
+        if not ideas:
+            print(f"{C.DIM}💡 还没有记录灵感喵～ 用 cv idea <描述> 来记吧{C.RESET}")
+            return 0
+
+        active = [i for i in ideas if i.get("status", "active") == "active"]
+        archived = [i for i in ideas if i.get("status") == "archived"]
+
+        print(f"\n{C.BOLD}{C.CYAN}💡 灵感金库 ({len(active)}个活跃){C.RESET}")
+        print(f"{C.DIM}{'─' * 50}{C.RESET}")
+
+        for i, idea in enumerate(active, 1):
+            tags_str = ""
+            if idea.get("tags"):
+                tags_str = f" {C.DIM}[{' '.join(idea['tags'])}]{C.RESET}"
+            created = idea["created_at"][:16].replace("T", " ")
+            print(f" {C.GREEN}{idea['id']}{C.RESET} {idea['text']}{tags_str}")
+            print(f"   {C.DIM}{created}{C.RESET}")
+
+        if archived:
+            print(f"\n{C.DIM}📦 已归档: {len(archived)} 条{C.RESET}")
+        return 0
+
+    # ── 删除 ──
+    if sub == "rm":
+        if len(argv) < 2:
+            print(f"{C.RED}⚠ 用法: cv idea rm <id>{C.RESET}")
+            return 2
+        data = load_json(VAULT_FILE, {"ideas": []})
+        target_id = argv[1]
+        before = len(data["ideas"])
+        data["ideas"] = [i for i in data["ideas"] if i["id"] != target_id]
+        if len(data["ideas"]) != before:
+            save_json(VAULT_FILE, data)
+            gen_summary()
+            print(f"{C.GREEN}✓ 已删除灵感 {target_id}{C.RESET}")
+        else:
+            print(f"{C.RED}⚠ 未找到灵感 {target_id}{C.RESET}")
+            return 1
+        return 0
+
+    # ── 记录灵感 ──
+    text = " ".join(argv)
+    if not text.strip():
+        print(f"{C.YELLOW}💡 说点什么喵？示例: cv idea 用AI生成漫画的项目{C.RESET}")
+        return 2
+
+    data = load_json(VAULT_FILE, {"ideas": []})
+
+    # 提取标签 (#tag)
+    tags = re.findall(r"#(\S+)", text)
+    clean_text = re.sub(r"#\S+\s*", "", text).strip()
+
+    idea = {
+        "id": gen_id("v"),
+        "text": clean_text,
+        "tags": tags if tags else [],
+        "created_at": now_iso(),
+        "status": "active",
+    }
+    data["ideas"].append(idea)
+    save_json(VAULT_FILE, data)
+    gen_summary()
+
+    print(f"\n{C.GREEN}✨ 已记录灵感喵！{C.RESET}")
+    print(f"   {C.BOLD}{clean_text}{C.RESET}")
+    if tags:
+        print(f"   {C.DIM}标签: {' '.join(f'#{t}' for t in tags)}{C.RESET}")
+    print(f"   {C.DIM}ID: {idea['id']}{C.RESET}")
+    return 0
+
+
+# ── REMIND · 提醒 ──────────────────────────────────────
+
+
+def _parse_remind_args(argv):
+    """解析 remind 参数: 提取文本、时间、项目、优先级"""
+    # 提取 --project 和 --priority 标志
+    project = "general"
+    priority = "medium"
+    filtered = []
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--project" and i + 1 < len(argv):
+            project = resolve_project(argv[i + 1])
+            i += 2
+            continue
+        if argv[i] == "--priority" and i + 1 < len(argv):
+            p = argv[i + 1].lower()
+            if p in ("high", "h"): priority = "high"
+            elif p in ("low", "l"): priority = "low"
+            else: priority = "medium"
+            i += 2
+            continue
+        filtered.append(argv[i])
+        i += 1
+
+    # 从文本中提取 [project] 前缀
+    text = " ".join(filtered)
+    m = re.match(r'\[(\w+)\]\s*(.*)', text)
+    if m:
+        guessed = resolve_project(m.group(1))
+        if guessed != "general":
+            project = guessed
+            text = m.group(2)
+            filtered = [text] if text else []
+
+    # 扫描时间/周期表达式
+    time_expr = None
+    schedule_spec = None
+    type_ = None
+
+    i = 0
+    tokens_to_skip = set()
+    while i < len(filtered):
+        token = filtered[i]
+        # weekly@tue [HH:MM] — HH:MM 可能是下一个参数
+        m = re.fullmatch(r"weekly@(\w+)", token)
+        if m:
+            schedule_spec = token
+            time_expr = token
+            type_ = "periodic"
+            tokens_to_skip.add(i)
+            if i + 1 < len(filtered) and re.fullmatch(r"\d{2}:\d{2}", filtered[i + 1]):
+                schedule_spec = token + " " + filtered[i + 1]
+                time_expr = schedule_spec
+                tokens_to_skip.add(i + 1)
+            break
+        # monthly@d [HH:MM]
+        m = re.fullmatch(r"monthly@(\d+)", token)
+        if m:
+            schedule_spec = token
+            time_expr = token
+            type_ = "periodic"
+            tokens_to_skip.add(i)
+            if i + 1 < len(filtered) and re.fullmatch(r"\d{2}:\d{2}", filtered[i + 1]):
+                schedule_spec = token + " " + filtered[i + 1]
+                time_expr = schedule_spec
+                tokens_to_skip.add(i + 1)
+            break
+        # daily@HH:MM
+        if re.fullmatch(r"daily@(\d{2}:\d{2})", token):
+            schedule_spec = token
+            time_expr = token
+            type_ = "periodic"
+            tokens_to_skip.add(i)
+            break
+        i += 1
+
+    if not time_expr:
+        for i, token in enumerate(filtered):
+            if re.fullmatch(r"\+\d+[mhd]", token) or \
+               re.fullmatch(r"\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2})?", token):
+                time_expr = token
+                type_ = "due"
+                tokens_to_skip.add(i)
+                break
+
+    if not time_expr:
+        for i, token in enumerate(filtered):
+            if re.fullmatch(r"\d{2}:\d{2}", token):
+                time_expr = token
+                type_ = "due"
+                tokens_to_skip.add(i)
+                break
+
+    # 提取文本（去掉已识别的 token）
+    if time_expr:
+        text_parts = [t for idx, t in enumerate(filtered) if idx not in tokens_to_skip]
+        text = " ".join(text_parts).strip()
+    else:
+        type_ = "pending"
+        text = " ".join(filtered).strip()
+
+    return text, type_, time_expr, schedule_spec, project, priority
+
+
+def _ls_reminders(reminders):
+    """分组显示提醒列表"""
+    now = datetime.now()
+    active = [r for r in reminders if not r["done"]]
+
+    if not active:
+        print(f"\n{C.GREEN}🎀 当前没有待办提醒～ 轻松自在喵！{C.RESET}")
+        done_count = sum(1 for r in reminders if r["done"])
+        if done_count:
+            print(f"{C.DIM}📋 已完成: {done_count} 条{C.RESET}")
+        return
+
+    # 按类型分组
+    periodic = [r for r in active if r.get("type") == "periodic"]
+    due = [r for r in active if r.get("type") == "due"]
+    pending = [r for r in active if r.get("type") == "pending"]
+    # 兼容旧数据
+    legacy = [r for r in active if r.get("type") not in ("periodic", "due", "pending")]
+    due.extend(legacy)
+
+    # 各类内部排序
+    def sort_due(r):
+        dt = datetime.fromisoformat(r["due_at"])
+        return (0 if dt < now else 1, dt)
+
+    due.sort(key=sort_due)
+    periodic.sort(key=lambda r: r.get("due_at", ""))
+    pending.sort(key=lambda r: r.get("created_at", ""))
+
+    printed = False
+
+    # ── 定期事件 ──
+    if periodic:
+        printed = True
+        print(f"\n{C.BOLD}{C.CYAN}🔁 定期事件 ({len(periodic)}){C.RESET}")
+        print(f"{C.DIM}{'─' * 50}{C.RESET}")
+        for r in periodic:
+            pname = fmt_project(r.get("project", "general"))
+            schedule = parse_schedule(r.get("schedule", ""))
+            text = r["text"]
+            print(f"  {C.GREEN}{r['id']}{C.RESET} {C.DIM}[{pname}]{C.RESET} {text}")
+            print(f"    {C.CYAN}📅 {schedule}{C.RESET}")
+
+    # ── 临期事件 ──
+    if due:
+        printed = True
+        overdue = [r for r in due if datetime.fromisoformat(r["due_at"]) < now]
+        upcoming_due = [r for r in due if datetime.fromisoformat(r["due_at"]) >= now]
+
+        print(f"\n{C.BOLD}{C.MAGENTA}⏰ 临期事件 ({len(due)}){C.RESET}")
+        print(f"{C.DIM}{'─' * 50}{C.RESET}")
+
+        for r in overdue:
+            pname = fmt_project(r.get("project", "general"))
+            dt = datetime.fromisoformat(r["due_at"])
+            rel = fmt_relative(dt)
+            pri = r.get("priority", "medium")
+            pri_tag = f"{C.RED}🔴{C.RESET} " if pri == "high" else \
+                      f"{C.YELLOW}🟡{C.RESET} " if pri == "medium" else "  "
+            print(f"  {C.RED}{r['id']}{C.RESET} {pri_tag}{C.DIM}[{pname}]{C.RESET} {r['text']}")
+            print(f"    {C.RED}⚠ {rel}{C.RESET}")
+
+        for r in upcoming_due:
+            pname = fmt_project(r.get("project", "general"))
+            dt = datetime.fromisoformat(r["due_at"])
+            rel = fmt_relative(dt)
+            pri = r.get("priority", "medium")
+            pri_tag = f"{C.RED}🔴{C.RESET} " if pri == "high" else \
+                      f"{C.YELLOW}🟡{C.RESET} " if pri == "medium" else "  "
+            print(f"  {C.CYAN}{r['id']}{C.RESET} {pri_tag}{C.DIM}[{pname}]{C.RESET} {r['text']}")
+            print(f"    {C.DIM}{dt.strftime('%m-%d %H:%M')} ({rel}){C.RESET}")
+
+    # ── 挂起事件 ──
+    if pending:
+        printed = True
+        print(f"\n{C.BOLD}{C.DIM}💤 挂起事件 ({len(pending)}){C.RESET}")
+        print(f"{C.DIM}{'─' * 50}{C.RESET}")
+        for r in pending:
+            pname = fmt_project(r.get("project", "general"))
+            print(f"  {C.DIM}{r['id']}{C.RESET} {C.DIM}[{pname}]{C.RESET} {r['text']}")
+
+    done_count = sum(1 for r in reminders if r["done"])
+    if done_count:
+        print(f"\n{C.DIM}✅ 已完成: {done_count} 条{C.RESET}")
+
+
+def cmd_remind(argv):
+    """cv remind <text> <when> | cv remind ls | cv remind done <id>"""
+    if not argv:
+        print(f"{C.YELLOW}⏰ 用法: cv remind <内容> [时间] [选项]{C.RESET}")
+        print(f"       cv remind ls")
+        print(f"       cv remind done <id>")
+        print(f"       cv remind rm <id>")
+        print(f"  时间: +30m / +2h / +1d / 2026-06-01 / 2026-06-01 15:30")
+        print(f"  周期: weekly@tue 10:00 / daily@09:00 / monthly@1")
+        print(f"  选项: --project <solavie|wuce|newproject> --priority <high|medium|low>")
+        return 2
+
+    sub = argv[0]
+
+    # ── 查看列表 ──
+    if sub == "ls":
+        data = load_json(REMINDERS_FILE, {"reminders": []})
+        _ls_reminders(data["reminders"])
+        return 0
+
+    # ── 标记完成 ──
+    if sub == "done":
+        if len(argv) < 2:
+            print(f"{C.RED}⚠ 用法: cv remind done <id>{C.RESET}")
+            return 2
+        data = load_json(REMINDERS_FILE, {"reminders": []})
+        target_id = argv[1]
+        found = False
+        for r in data["reminders"]:
+            if r["id"] == target_id and not r["done"]:
+                r["done"] = True
+                r["done_at"] = now_iso()
+                found = True
+                break
+        if found:
+            save_json(REMINDERS_FILE, data)
+            gen_summary()
+            print(f"{C.GREEN}✓ 已完成: {target_id}{C.RESET}")
+        else:
+            print(f"{C.RED}⚠ 未找到待办提醒 {target_id}{C.RESET}")
+            return 1
+        return 0
+
+    # ── 删除 ──
+    if sub == "rm":
+        if len(argv) < 2:
+            print(f"{C.RED}⚠ 用法: cv remind rm <id>{C.RESET}")
+            return 2
+        data = load_json(REMINDERS_FILE, {"reminders": []})
+        target_id = argv[1]
+        before = len(data["reminders"])
+        data["reminders"] = [r for r in data["reminders"] if r["id"] != target_id]
+        if len(data["reminders"]) != before:
+            save_json(REMINDERS_FILE, data)
+            gen_summary()
+            print(f"{C.GREEN}✓ 已删除提醒 {target_id}{C.RESET}")
+        else:
+            print(f"{C.RED}⚠ 未找到提醒 {target_id}{C.RESET}")
+            return 1
+        return 0
+
+    # ── 创建提醒 ──
+    text, type_, time_expr, schedule_spec, project, priority = _parse_remind_args(argv)
+    if not text:
+        print(f"{C.YELLOW}⚠ 请输入提醒内容{C.RESET}")
+        return 2
+
+    now = datetime.now()
+    reminder = {
+        "id": gen_id("r"),
+        "text": text,
+        "type": type_,
+        "project": project,
+        "priority": priority,
+        "created_at": now_iso(),
+        "notified": False,
+        "done": False,
+    }
+
+    type_labels = {"periodic": "🔁 定期事件", "due": "⏰ 临期事件", "pending": "💤 挂起事件"}
+    pname = fmt_project(project)
+
+    if type_ == "due":
+        dt = parse_time(time_expr)
+        if dt is None:
+            print(f"{C.RED}⚠ 无法解析时间: {time_expr}{C.RESET}")
+            return 2
+        if dt < now:
+            print(f"{C.YELLOW}⚠ 提醒时间已过期，但仍会记录喵～{C.RESET}")
+        reminder["due_at"] = dt.isoformat()
+
+        print(f"\n{C.GREEN}✓ {type_labels[type_]}{C.RESET}")
+        print(f"   {C.BOLD}{text}{C.RESET}")
+        print(f"   {C.DIM}[{pname}] 截止: {dt.strftime('%m月%d日 %H:%M')} ({fmt_relative(dt)}){C.RESET}")
+        print(f"   {C.DIM}ID: {reminder['id']}{C.RESET}")
+
+    elif type_ == "periodic":
+        schedule_desc = parse_schedule(schedule_spec)
+        next_dt = next_occurrence(schedule_spec)
+        if next_dt is None:
+            print(f"{C.RED}⚠ 无法解析周期: {schedule_spec}{C.RESET}")
+            return 2
+        reminder["due_at"] = next_dt.isoformat()
+        reminder["schedule"] = schedule_spec
+
+        print(f"\n{C.GREEN}✓ {type_labels[type_]}{C.RESET}")
+        print(f"   {C.BOLD}{text}{C.RESET}")
+        print(f"   {C.DIM}[{pname}] 周期: {schedule_desc} 下次: {next_dt.strftime('%m月%d日 %H:%M')}{C.RESET}")
+        print(f"   {C.DIM}ID: {reminder['id']}{C.RESET}")
+
+    else:  # pending
+        reminder["due_at"] = ""
+        print(f"\n{C.GREEN}✓ {type_labels[type_]}{C.RESET}")
+        print(f"   {C.BOLD}{text}{C.RESET}")
+        print(f"   {C.DIM}[{pname}] 先记着，不设提醒时间{C.RESET}")
+        print(f"   {C.DIM}ID: {reminder['id']}{C.RESET}")
+
+    data = load_json(REMINDERS_FILE, {"reminders": []})
+    data["reminders"].append(reminder)
+    save_json(REMINDERS_FILE, data)
+    gen_summary()
+
+    # 如果是临期且快到了，立即检查
+    if type_ == "due":
+        dt = datetime.fromisoformat(reminder["due_at"])
+        if dt - now < timedelta(minutes=5):
+            cmd_check([])
+
+    return 0
+
+
+# ── CHECK · 检查到期 ───────────────────────────────────
+
+
+def cmd_check(argv):
+    """检查并触发到期通知 (供 launchd 每60s调用)"""
+    data = load_json(REMINDERS_FILE, {"reminders": []})
+    now = datetime.now()
+    notified = 0
+    renewed = 0
+
+    for r in data["reminders"]:
+        if r["done"] or r.get("notified"):
+            continue
+        rtype = r.get("type", "due")
+        # 挂起事件不触发通知
+        if rtype == "pending":
+            continue
+        due_at_str = r.get("due_at")
+        if not due_at_str:
+            continue
+        try:
+            due_at = datetime.fromisoformat(due_at_str)
+        except (ValueError, TypeError):
+            continue
+        if due_at <= now:
+            send_notification(
+                "🎀 小索提醒",
+                f"Master ～ {r['text']} 喵！(=^･ω･^=)",
+            )
+            r["notified"] = True
+            notified += 1
+
+            # 定期事件 → 自动计算下次时间
+            if rtype == "periodic" and r.get("schedule"):
+                next_dt = next_occurrence(r["schedule"])
+                if next_dt:
+                    r["due_at"] = next_dt.isoformat()
+                    r["notified"] = False  # 重置通知状态，下周期继续
+                    renewed += 1
+
+    if notified:
+        save_json(REMINDERS_FILE, data)
+        gen_summary()
+
+    result = {
+        "checked_at": now_iso(),
+        "notified": notified,
+        "renewed": renewed,
+    }
+    if notified:
+        result["messages"] = [r["text"] for r in data["reminders"]
+                              if r.get("notified") and not r.get("done")]
+        print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
+# ── TODAY · 今日概览 ──────────────────────────────────
+
+
+def cmd_today(argv):
+    """今日喵报"""
+    now = datetime.now()
+    date_str = now.strftime("%Y年%m月%d日")
+
+    vault = load_json(VAULT_FILE, {"ideas": []})
+    reminders_data = load_json(REMINDERS_FILE, {"reminders": []})
+    journal = load_json(JOURNAL_FILE, {"entries": []})
+
+    active = [r for r in reminders_data["reminders"] if not r["done"]]
+    periodic = [r for r in active if r.get("type") == "periodic"]
+    due = [r for r in active if r.get("type") == "due"]
+    pending = [r for r in active if r.get("type") == "pending"]
+    legacy = [r for r in active if r.get("type") not in ("periodic", "due", "pending")]
+    due.extend(legacy)
+
+    now_dt = now
+    due_overdue = [r for r in due if datetime.fromisoformat(r["due_at"]) < now_dt]
+    due_upcoming = [r for r in due if datetime.fromisoformat(r["due_at"]) >= now_dt]
+    due_overdue.sort(key=lambda r: r["due_at"])
+    due_upcoming.sort(key=lambda r: r["due_at"])
+
+    active_ideas = [i for i in vault["ideas"] if i.get("status", "active") == "active"]
+    random_idea = random.choice(active_ideas) if active_ideas else None
+
+    today_entries = [e for e in journal["entries"]
+                     if e["created_at"].startswith(now.strftime("%Y-%m-%d"))]
+
+    projects = load_json(PROJECTS_FILE, {"projects": []})["projects"]
+    active_projects = [p for p in projects if p.get("status", "active") == "active"]
+
+    # ── 输出 ──
+    print(f"\n{C.BOLD}{C.CYAN}╔{'═' * 48}╗{C.RESET}")
+    print(f"{C.BOLD}{C.CYAN}║     🎀 {date_str} · 小索喵报{C.RESET}")
+    print(f"{C.BOLD}{C.CYAN}╚{'═' * 48}╝{C.RESET}")
+    print()
+
+    # 状态总览
+    parts = []
+    total_active = len(periodic) + len(due) + len(pending)
+    if total_active:
+        parts.append(f"{C.MAGENTA}⏰ {total_active}条待办{C.RESET}")
+    if due_overdue:
+        parts.append(f"{C.RED}⚠ {len(due_overdue)}条过期{C.RESET}")
+    parts.append(f"{C.GREEN}💡 灵感 {len(active_ideas)}个{C.RESET}")
+    if active_projects:
+        parts.append(f"{C.CYAN}🚀 项目 {len(active_projects)}个{C.RESET}")
+    print(f"   {'  '.join(parts)}")
+    if today_entries:
+        print(f"   {C.DIM}📓 今天已记 {len(today_entries)} 条日志{C.RESET}")
+    print()
+
+    # 每日简讯
+    if due_overdue:
+        print(f"  {C.RED}⚠ 过期临期: {len(due_overdue)}条{C.RESET}")
+        for r in due_overdue[:3]:
+            dt = datetime.fromisoformat(r["due_at"])
+            pname = fmt_project(r.get("project", "general"))
+            print(f"    {C.DIM}[{pname}]{C.RESET} {r['text']}  {C.RED}({fmt_relative(dt)}){C.RESET}")
+        if len(due_overdue) > 3:
+            print(f"    {C.DIM}...还有 {len(due_overdue) - 3} 条{C.RESET}")
+        print()
+
+    if due_upcoming:
+        print(f"  {C.CYAN}📅 今日临期:{C.RESET}")
+        for r in due_upcoming[:5]:
+            dt = datetime.fromisoformat(r["due_at"])
+            pname = fmt_project(r.get("project", "general"))
+            print(f"    {C.DIM}[{pname}]{C.RESET} {r['text']}  {C.DIM}({dt.strftime('%H:%M')}){C.RESET}")
+        if len(due_upcoming) > 5:
+            print(f"    {C.DIM}...还有 {len(due_upcoming) - 5} 条{C.RESET}")
+        print()
+
+    if periodic:
+        print(f"  {C.GREEN}🔁 今日定期:{C.RESET}")
+        # 只看今天有在周期的
+        for r in periodic[:3]:
+            pname = fmt_project(r.get("project", "general"))
+            sched = parse_schedule(r["schedule"])
+            print(f"    {C.DIM}[{pname}]{C.RESET} {r['text']}  {C.DIM}({sched}){C.RESET}")
+        if len(periodic) > 3:
+            print(f"    {C.DIM}...还有 {len(periodic) - 3} 个{C.RESET}")
+        print()
+
+    # 随机灵感
+    if random_idea:
+        print(f"  {C.GREEN}💡 随机灵感:{C.RESET}")
+        tags_str = ""
+        if random_idea.get("tags"):
+            tags_str = f"  {C.DIM}[{' '.join(random_idea['tags'])}]{C.RESET}"
+        print(f"    {random_idea['text']}{tags_str}")
+        print()
+
+    return 0
+
+
+# ── LOG · 日志 ─────────────────────────────────────────
+
+
+def cmd_log(argv):
+    """cv log <text> — 记日记"""
+    if not argv:
+        print(f"{C.YELLOW}📓 用法: cv log <今天做了啥>{C.RESET}")
+        return 2
+
+    text = " ".join(argv).strip()
+    if not text:
+        return 2
+
+    data = load_json(JOURNAL_FILE, {"entries": []})
+
+    # 提取标签
+    tags = re.findall(r"#(\S+)", text)
+    clean_text = re.sub(r"#\S+\s*", "", text).strip()
+
+    entry = {
+        "id": gen_id("j"),
+        "text": clean_text,
+        "tags": tags if tags else [],
+        "created_at": now_iso(),
+    }
+    data["entries"].append(entry)
+    save_json(JOURNAL_FILE, data)
+
+    print(f"{C.GREEN}📓 已记录喵～{C.RESET}")
+    print(f"   {C.DIM}{entry['created_at'][:16].replace('T', ' ')}{C.RESET} {clean_text}")
+    return 0
+
+
+# ── PROJECT · 项目 ────────────────────────────────────
+
+
+def cmd_project(argv):
+    """cv project <name> <desc> | cv project ls | cv project rm <id>"""
+    if not argv:
+        print(f"{C.YELLOW}🚀 用法: cv project <项目名> <描述>{C.RESET}")
+        print(f"       cv project ls")
+        print(f"       cv project rm <id>")
+        return 2
+
+    sub = argv[0]
+
+    if sub == "ls":
+        data = load_json(PROJECTS_FILE, {"projects": []})
+        projects = data["projects"]
+        if not projects:
+            print(f"{C.DIM}🚀 还没有项目记录喵～{C.RESET}")
+            return 0
+        active = [p for p in projects if p.get("status", "active") == "active"]
+        archived = [p for p in projects if p.get("status") == "archived"]
+
+        print(f"\n{C.BOLD}{C.CYAN}🚀 项目野心 ({len(active)}个活跃){C.RESET}")
+        print(f"{C.DIM}{'─' * 50}{C.RESET}")
+        for p in active:
+            created = p["created_at"][:10]
+            print(f"  {C.GREEN}{p['id']}{C.RESET} {C.BOLD}{p['name']}{C.RESET}")
+            print(f"    {C.DIM}{p.get('desc', '')}{C.RESET}")
+            print(f"    {C.DIM}📅 {created}{C.RESET}")
+        if archived:
+            print(f"\n{C.DIM}📦 已归档: {len(archived)} 个{C.RESET}")
+        return 0
+
+    if sub == "rm":
+        if len(argv) < 2:
+            print(f"{C.RED}⚠ 用法: cv project rm <id>{C.RESET}")
+            return 2
+        data = load_json(PROJECTS_FILE, {"projects": []})
+        target_id = argv[1]
+        before = len(data["projects"])
+        data["projects"] = [p for p in data["projects"] if p["id"] != target_id]
+        if len(data["projects"]) != before:
+            save_json(PROJECTS_FILE, data)
+            gen_summary()
+            print(f"{C.GREEN}✓ 已删除项目 {target_id}{C.RESET}")
+        else:
+            print(f"{C.RED}⚠ 未找到项目 {target_id}{C.RESET}")
+            return 1
+        return 0
+
+    # 创建项目
+    name = argv[0]
+    desc = " ".join(argv[1:])
+
+    if not name:
+        print(f"{C.RED}⚠ 请输入项目名称{C.RESET}")
+        return 2
+
+    data = load_json(PROJECTS_FILE, {"projects": []})
+    project = {
+        "id": gen_id("p"),
+        "name": name.strip(),
+        "desc": desc.strip() if desc else "",
+        "status": "active",
+        "created_at": now_iso(),
+        "updated_at": now_iso(),
+    }
+    data["projects"].append(project)
+    save_json(PROJECTS_FILE, data)
+    gen_summary()
+
+    print(f"\n{C.GREEN}🚀 项目野心已记录喵！{C.RESET}")
+    print(f"   {C.BOLD}{name}{C.RESET}")
+    if desc:
+        print(f"   {C.DIM}{desc}{C.RESET}")
+    print(f"   {C.DIM}ID: {project['id']}{C.RESET}")
+    return 0
+
+
+# ── SUMMARY · 生成摘要 ─────────────────────────────────
+
+
+def gen_summary():
+    """生成给 Claude 读取的极简摘要（自动调用，小索帮你维护）"""
+    now = datetime.now()
+    vault = load_json(VAULT_FILE, {"ideas": []})
+    reminders_data = load_json(REMINDERS_FILE, {"reminders": []})
+    projects = load_json(PROJECTS_FILE, {"projects": []})
+
+    active = [r for r in reminders_data["reminders"] if not r["done"]]
+    periodic = [r for r in active if r.get("type") == "periodic"]
+    due = [r for r in active if r.get("type") == "due"]
+    due_legacy = [r for r in active if r.get("type") not in ("periodic", "due", "pending")]
+    due.extend(due_legacy)
+    pending = [r for r in active if r.get("type") == "pending"]
+
+    # 只统计临期中的过期
+    overdue = [r for r in due if datetime.fromisoformat(r["due_at"]) < now]
+    week_ago = now - timedelta(days=7)
+    new_ideas = [
+        i for i in vault["ideas"]
+        if i.get("status", "active") == "active"
+        and datetime.fromisoformat(i["created_at"]) > week_ago
+    ]
+    active_ideas = [i for i in vault["ideas"] if i.get("status", "active") == "active"]
+    active_projects = [p for p in projects["projects"] if p.get("status", "active") == "active"]
+
+    # 构建摘要文本
+    parts = []
+    total_pending = len(periodic) + len(due) + len(pending)
+    if overdue:
+        parts.append(f"⚠️ {len(overdue)}条过期")
+    if due and not overdue and len(due) > 0:
+        parts.append(f"⏰ {len(due)}条临期")
+    if periodic:
+        parts.append(f"🔁 {len(periodic)}条定期")
+    if pending:
+        parts.append(f"💤 {len(pending)}条挂起")
+    if new_ideas:
+        parts.append(f"💡 本周新增{len(new_ideas)}个灵感")
+    if active_ideas:
+        parts.append(f"💡 共{len(active_ideas)}个灵感")
+    if active_projects:
+        parts.append(f"🚀 {len(active_projects)}个项目进行中")
+
+    digest = " · ".join(parts) if parts else "🎀 一切安好 ~ 今日无事"
+
+    summary = {
+        "updated_at": now_iso(),
+        "pending_reminders": len(pending),
+        "overdue_reminders": len(overdue),
+        "new_ideas_last_7d": len(new_ideas),
+        "total_active_ideas": len(active_ideas),
+        "active_projects": len(active_projects),
+        "digest": digest,
+    }
+    save_json(SUMMARY_FILE, summary)
+    return summary
+
+
+def cmd_summary(argv):
+    """显示摘要"""
+    s = gen_summary()
+    print(f"\n  {C.CYAN}🎀 小索摘要{C.RESET}")
+    print(f"  {C.DIM}{s['digest']}{C.RESET}")
+    print(f"  {C.DIM}更新于: {s['updated_at'][:19].replace('T', ' ')}{C.RESET}")
+    return 0
+
+
+# ── BOOTSTRAP · 安装 launchd ──────────────────────────
+
+
+def cmd_bootstrap(argv):
+    """安装 launchd 定时检查（可选）"""
+    plist_name = "com.solavie.butler"
+    plist_dir = os.path.expanduser("~/Library/LaunchAgents")
+    plist_path = os.path.join(plist_dir, f"{plist_name}.plist")
+    cv_path = os.path.abspath(__file__)
+
+    plist_content = {
+        "Label": plist_name,
+        "ProgramArguments": [cv_path, "check"],
+        "StartInterval": 60,
+        "RunAtLoad": True,
+        "StandardOutPath": os.path.join(DATA_DIR, "check.log"),
+        "StandardErrorPath": os.path.join(DATA_DIR, "check.err"),
+    }
+
+    try:
+        import plistlib
+        os.makedirs(plist_dir, exist_ok=True)
+        with open(plist_path, "wb") as f:
+            plistlib.dump(plist_content, f)
+        # 加载
+        subprocess.run(["launchctl", "load", plist_path], capture_output=True)
+        print(f"{C.GREEN}✓ launchd 已安装，每60秒自动检查提醒喵～{C.RESET}")
+    except Exception as e:
+        print(f"{C.RED}⚠ 安装失败: {e}{C.RESET}")
+        print(f"{C.DIM}  仍可手动运行 cv check 检查到期提醒{C.RESET}")
+    return 0
+
+
+# ── HELP · 帮助 ───────────────────────────────────────
+
+
+def cmd_help(argv):
+    print(__doc__)
+    return 0
+
+
+# ── 主入口 ─────────────────────────────────────────────
+
+
+def main():
+    if len(sys.argv) < 2:
+        print(__doc__)
+        return 1
+
+    ensure_data_files()
+    command = sys.argv[1]
+    args = sys.argv[2:]
+
+    cmd_map = {
+        "idea": cmd_idea,
+        "remind": cmd_remind,
+        "check": cmd_check,
+        "summary": cmd_summary,
+        "today": cmd_today,
+        "log": cmd_log,
+        "project": cmd_project,
+        "bootstrap": cmd_bootstrap,
+        "help": cmd_help,
+        "--help": cmd_help,
+        "-h": cmd_help,
+    }
+
+    handler = cmd_map.get(command)
+    if handler is None:
+        print(f"{C.RED}⚠ 未知命令: {command}{C.RESET}")
+        print(f"{C.DIM}  可用命令: {' '.join(cmd_map.keys())}{C.RESET}")
+        return 2
+
+    try:
+        return handler(args)
+    except KeyboardInterrupt:
+        print(f"\n{C.DIM}👋 小索先退下喵～{C.RESET}")
+        return 0
+    except Exception as e:
+        print(f"{C.RED}⚠ 出错了喵: {e}{C.RESET}")
+        if "--debug" in sys.argv:
+            import traceback
+            traceback.print_exc()
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

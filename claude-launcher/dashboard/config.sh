@@ -58,5 +58,13 @@ BAR_EMPTY="░"         # 未使用段字符
 # 状态检测间隔（秒），越小响应越灵敏但 CPU 开销越大
 POLL_INTERVAL=0.3
 
+# ── 顶栏右侧窗格垂直分割 ──────────────────────────────────────────
+# pane1a（Mac状态）占右栏垂直百分比，pane1b（待定）占剩余
+P1_TOP_PCT=55
+
+# ── Solavie 版本号 ──────────────────────────────────────────────
+# 自动从 git 提交次数计算（V1.XX）
+SOLAVIE_VERSION="V1.$(cd "$PROJECT_ROOT" && git rev-list --count HEAD 2>/dev/null || echo "0")"
+
 # ── 远程设备配置 ──────────────────────────────────────────────────────────
 source "$(dirname "${BASH_SOURCE[0]}")/remote-config.sh"

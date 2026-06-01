@@ -1,56 +1,14 @@
 #!/opt/homebrew/bin/bash
 # ============================================================================
-# 📊 右窗格：系统监控（自适应表格版）
-# 独立运行在 tmux 右窗格（黄金比例 62%），以表格形式展现系统状态喵～
+# 📊 pane1a：Mac 本地状态 — 仪表盘右侧上半部分
+# 3 行信息喵～ CPU/MEM/网速/会话时间 | 模型/Token/Claude版本 | Solavie版本
 # ============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 source "$SCRIPT_DIR/config.sh"
-
 export TERM="${TERM:-xterm-256color}"
 
-# ── 状态检测 ──────────────────────────────────────────────────────────
-
-detect_state() {
-    # 优先级1: 钩子信号文件
-    if [ -f "$STATE_SIGNAL_FILE" ]; then
-        local signal
-        signal=$(cat "$STATE_SIGNAL_FILE" 2>/dev/null | tr -d ' \n')
-        if [ -n "$signal" ]; then
-            case "$signal" in
-                thinking|working|waiting|idle) echo "$signal"; return ;;
-            esac
-        fi
-    fi
-
-    # 优先级2: Claude session JSON
-    local session_file
-    session_file=$(ls -t "$CLAUDE_SESSION_DIR"/*.json 2>/dev/null | head -1)
-    if [ -n "$session_file" ] && [ -f "$session_file" ]; then
-        local status=""
-        if command -v jq &>/dev/null; then
-            status=$(jq -r '.status // "idle"' "$session_file" 2>/dev/null)
-        else
-            status=$(grep -o '"status":"[^"]*"' "$session_file" 2>/dev/null | head -1 | cut -d'"' -f4)
-        fi
-        if [ "$status" = "busy" ]; then
-            local pid cpu
-            pid=$(pgrep -f "claude" 2>/dev/null | head -1)
-            if [ -n "$pid" ] && [ "$pid" != "$$" ]; then
-                cpu=$(ps -p "$pid" -o %cpu= 2>/dev/null | tr -d ' ' | cut -d. -f1)
-                [ -n "$cpu" ] && [ "$cpu" -gt 30 ] 2>/dev/null && echo "thinking" || echo "working"
-            else
-                echo "working"
-            fi
-        else
-            echo "idle"
-        fi
-    else
-        echo "$DEFAULT_STATE"
-    fi
-}
-
-# ── 系统监控 ──────────────────────────────────────────────────────────
+# ── CPU ────────────────────────────────────────────────────────────────────
 
 get_cpu_usage() {
     if command -v ps &>/dev/null; then
@@ -58,10 +16,10 @@ get_cpu_usage() {
         total=$(ps -A -o %cpu= 2>/dev/null | awk '{s+=$1} END {printf "%.0f", s}')
         cpu_count=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
         echo $((total / cpu_count))
-    else
-        echo "0"
-    fi
+    else echo "0"; fi
 }
+
+# ── MEM ────────────────────────────────────────────────────────────────────
 
 get_mem_usage() {
     if command -v vm_stat &>/dev/null; then
@@ -71,49 +29,58 @@ get_mem_usage() {
         pages_used=$(vm_stat | awk '/Pages active/ {print $3}' | tr -d '.')
         mem_used=$((pages_used * page_size))
         echo $((mem_used * 100 / mem_total))
-    else
-        echo "0"
-    fi
+    else echo "0"; fi
 }
 
-# ── Token 统计 ────────────────────────────────────────────────────────
+# ── 活跃网口自动检测 ───────────────────────────────────────────────────────
 
-# ── 会话计时 ──────────────────────────────────────────────────────
+get_active_interface() {
+    route get default 2>/dev/null | awk '/interface:/ {print $2}'
+}
+
+# ── 网速（全局变量存上一轮采样） ──────────────────────────────────────────
+
+PREV_NET_IN=0; PREV_NET_OUT=0; PREV_NET_TIME=0
+
+get_net_speed() {
+    local iface
+    iface=$(get_active_interface)
+    [ -z "$iface" ] && { echo "0 0"; return; }
+
+    local now in_bytes out_bytes
+    now=$(date +%s)
+    read -r in_bytes out_bytes <<< "$(netstat -ib -I "$iface" 2>/dev/null | tail -1 | awk '{print $(NF-1), $NF}')"
+
+    if [ "$PREV_NET_TIME" -eq 0 ] || [ "$PREV_NET_IN" -eq 0 ]; then
+        PREV_NET_IN=$in_bytes; PREV_NET_OUT=$out_bytes; PREV_NET_TIME=$now
+        echo "0 0"; return
+    fi
+
+    local elapsed=$((now - PREV_NET_TIME)); [ "$elapsed" -lt 1 ] && elapsed=1
+    local in_speed=$(( (in_bytes - PREV_NET_IN) / elapsed ))
+    local out_speed=$(( (out_bytes - PREV_NET_OUT) / elapsed ))
+
+    PREV_NET_IN=$in_bytes; PREV_NET_OUT=$out_bytes; PREV_NET_TIME=$now
+    echo "$in_speed $out_speed"
+}
+
+# ── 会话计时 ───────────────────────────────────────────────────────────────
+
 SESSION_START_FILE="/tmp/claude-catgirl-session-start"
 
-init_session_timer() {
-    date +%s > "$SESSION_START_FILE"
-}
-
 get_elapsed_time() {
-    local start now diff
     if [ -f "$SESSION_START_FILE" ]; then
+        local start now diff
         start=$(cat "$SESSION_START_FILE")
         now=$(date +%s)
         diff=$((now - start))
         printf '%dm' $((diff / 60))
-    else
-        echo "0m"
-    fi
+    else echo "0m"; fi
 }
 
-# ── Git 信息 ────────────────────────────────────────────────────
+# ── Token 统计 ─────────────────────────────────────────────────────────────
 
-get_git_branch() {
-    git rev-parse --abbrev-ref HEAD 2>/dev/null || echo ""
-}
-
-get_git_modified() {
-    local n
-    n=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')
-    [ "$n" -gt 0 ] && echo "✚${n}" || echo ""
-}
-
-get_git_last_commit() {
-    git log --oneline -1 2>/dev/null || echo ""
-}
-
-# ── Token 统计 ────────────────────────────────────────────────────────
+CLAUDE_SESSION_DIR="$HOME/.claude/sessions"
 
 get_session_jsonl() {
     local session_file sid cwd
@@ -122,14 +89,12 @@ get_session_jsonl() {
     sid=$(jq -r '.sessionId // empty' "$session_file" 2>/dev/null)
     cwd=$(jq -r '.cwd // empty' "$session_file" 2>/dev/null)
     [ -z "$sid" ] && return 1
-    # 用 cwd 构造项目 JSONL 路径，避免 find 扫描
     if [ -n "$cwd" ]; then
         local dir_name
         dir_name=$(echo "$cwd" | sed 's|^/||; s|/|-|g')
         local jsonl="$HOME/.claude/projects/${dir_name}/${sid}.jsonl"
         [ -f "$jsonl" ] && { echo "$jsonl"; return; }
     fi
-    # 兜底：按 sessionId 搜索
     find "$HOME/.claude/projects/" -name "${sid}.jsonl" 2>/dev/null | head -1
 }
 
@@ -143,14 +108,40 @@ get_total_output_tokens() {
     fi
 }
 
-get_last_output_tokens() {
-    local jsonl_file
-    jsonl_file=$(get_session_jsonl) || { echo "0"; return; }
-    if command -v jq &>/dev/null; then
-        jq -s 'last | .message.usage.output_tokens // 0' "$jsonl_file" 2>/dev/null || echo "0"
-    else
-        grep -o '"output_tokens":[0-9]*' "$jsonl_file" 2>/dev/null | tail -1 | cut -d: -f2 || echo "0"
-    fi
+# ── 读取模型信息（session JSON） ──────────────────────────────────────────
+
+get_model_info() {
+    local session_file
+    session_file=$(ls -t "$CLAUDE_SESSION_DIR"/*.json 2>/dev/null | head -1)
+    if [ -n "$session_file" ] && [ -f "$session_file" ]; then
+        if command -v jq &>/dev/null; then
+            jq -r '.model // "—"' "$session_file" 2>/dev/null || echo "—"
+        fi
+    else echo "—"; fi
+}
+
+# ── Claude CLI 版本 ────────────────────────────────────────────────────────
+
+get_claude_version() {
+    claude --version 2>/dev/null || echo "—"
+}
+
+# ── Solavie 版本（从 git 提交次数自动计算） ────────────────────────────────
+
+get_solavie_version() {
+    echo "V1.$(cd "$SCRIPT_DIR/.." && git rev-list --count HEAD 2>/dev/null || echo "0")"
+}
+
+# ── UI 辅助 ────────────────────────────────────────────────────────────────
+
+make_bar() {
+    local val=$1 total=10
+    [ "$val" -lt 0 ] && val=0; [ "$val" -gt 100 ] && val=100
+    local filled=$((val * total / 100)) empty=$((total - filled))
+    local bar=""
+    for ((i=0; i<filled; i++)); do bar+="█"; done
+    for ((i=0; i<empty; i++)); do bar+="░"; done
+    echo "$bar"
 }
 
 format_number() {
@@ -158,169 +149,86 @@ format_number() {
     python3 -c "print(f'{int($n):,}')" 2>/dev/null || echo "$n"
 }
 
-# ── UI 辅助 ───────────────────────────────────────────────────────────
-
-make_bar() {
-    local val=$1 total=$BAR_TOTAL
-    [ "$val" -lt 0 ] && val=0; [ "$val" -gt 100 ] && val=100
-    local filled=$((val * total / 100)) empty=$((total - filled))
-    local bar=""
-    for ((i=0; i<filled; i++)); do bar+="$BAR_FILL"; done
-    for ((i=0; i<empty; i++)); do bar+="$BAR_EMPTY"; done
-    echo "$bar"
+format_speed() {
+    local bytes=$1
+    [ "$bytes" -lt 0 ] && bytes=0
+    if [ "$bytes" -ge 1048576 ]; then
+        python3 -c "print(f'{int($bytes/1048576*10)/10:.1f}MB')" 2>/dev/null || echo "${bytes}B"
+    elif [ "$bytes" -ge 1024 ]; then
+        echo "$((bytes / 1024))KB"
+    else
+        echo "${bytes}B"
+    fi
 }
 
-state_emoji() {
-    case "$1" in thinking) echo "🤔" ;; working)  echo "👩‍💻" ;; waiting)  echo "⏳" ;; idle)     echo "💤" ;; *) echo "❓" ;; esac
-}
+# ── 渲染 3 行 Mac 状态 ─────────────────────────────────────────────────────
 
-state_text() {
-    case "$1" in thinking) echo "思考中..." ;; working)  echo "工作中..." ;; waiting)  echo "等待确认" ;; idle)     echo "待机中..." ;; *) echo "未知状态" ;; esac
-}
-
-# ── 远程连接状态 ──────────────────────────────────────────────────────────
-
-get_remote_status() {
-    for entry in "${REMOTE_DEVICES[@]}"; do
-        local name="${entry%%|*}"
-        local ip remote_path mount_point
-        ip=$(echo "$entry" | cut -d'|' -f3)
-        remote_path=$(echo "$entry" | cut -d'|' -f5)
-        mount_point="$REMOTE_MOUNT_BASE/$name"
-
-        if mount | grep -qF "$mount_point" 2>/dev/null; then
-            echo "🌐 ${name} → ${remote_path} ✅"
-            return
-        fi
-    done
-    echo "🌐 未连接"
-}
-
-# ── 简约状态栏渲染 ──────────────────────────────────────────────────
-
-render_minimal() {
-    local state="$1"
-    local cpu mem total_output last_output
+render_mac_status() {
+    local cpu mem total_output
     cpu=$(get_cpu_usage)
     mem=$(get_mem_usage)
     total_output=$(get_total_output_tokens)
-    last_output=$(get_last_output_tokens)
 
     local pane_w pane_h
     read -r pane_h pane_w <<< "$(stty size 2>/dev/null)"
     [ -z "$pane_w" ] || [ "$pane_w" -lt 20 ] && pane_w=50
-    [ -z "$pane_h" ] || [ "$pane_h" -lt 5 ] && pane_h=15
 
-    # ── 数据准备 ──
+    # 数据采集
     local cpu_bar mem_bar
     cpu_bar=$(make_bar "$cpu")
     mem_bar=$(make_bar "$mem")
 
-    local state_ico state_txt
-    state_ico=$(state_emoji "$state")
-    state_txt=$(state_text "$state")
+    # 网速
+    local net_speed in_speed out_speed in_fmt out_fmt
+    net_speed=$(get_net_speed)
+    in_speed=$(echo "$net_speed" | awk '{print $1}')
+    out_speed=$(echo "$net_speed" | awk '{print $2}')
+    in_fmt=$(format_speed "$in_speed")
+    out_fmt=$(format_speed "$out_speed")
 
-    local token_str
-    token_str="$(format_number "$total_output") tok  ← 上轮 +$(format_number "$last_output")"
-
-    local branch modified last_commit elapsed
-    branch=$(get_git_branch)
-    modified=$(get_git_modified)
-    last_commit=$(get_git_last_commit)
+    # 其他数据
+    local elapsed model_info claude_ver solavie_ver
     elapsed=$(get_elapsed_time)
-    local remote_status
-    remote_status=$(get_remote_status)
+    model_info=$(get_model_info)
+    claude_ver=$(get_claude_version)
+    solavie_ver=$(get_solavie_version)
 
-    # ── 颜色 ──
-    local RST='\033[0m'   CYAN='\033[36m'   PURPLE='\033[35m'
-    local YELLOW='\033[33m'   BLUE='\033[34m'   GRAY='\033[90m'
+    # 颜色
+    local RST='\033[0m' CYAN='\033[36m' PURPLE='\033[35m'
+    local YELLOW='\033[33m' BLUE='\033[34m' GRAY='\033[90m' GREEN='\033[32m'
 
-    # ── 批量构建输出，避免 \033[2J 清屏与写内容之间的竞态 ──
-    # 回行首 + 清光标到末尾（\033[H\033[J），然后逐行写，一次性输出
-    local sep_line info_line out
-
-    printf -v sep_line '%*s' "$pane_w" ''; sep_line=${sep_line// /-}
-
-    info_line=""
-    [ -n "$branch" ] && info_line="🌱 ${branch}"
-    [ -n "$modified" ] && info_line="${info_line} ${modified}"
-    [ -n "$last_commit" ] && info_line="${info_line}   📝 ${last_commit}"
-    info_line="${info_line}   ⏱ ${elapsed}"
-
-    # 一次性组装全部输出（\033[H 回家 + \033[J 清到底，然后逐行写）
+    # 行1: CPU + MEM + 网速 + 会话时间
+    # 行2: 模型 + Token + Claude版本
+    # 行3: Solavie版本
     printf -v out \
-        '\033[H\033[J%b💻 CPU %s %s%%   %b💾 MEM %s %s%%%b\n'\
-'%b%s %s   %b📊 %s%b\n'\
-'%b%s%b\n'\
-'%b%s%b\n'\
-'%b%s%b' \
+        '\033[H\033[J%b💻 CPU %s %s%%   %b💾 MEM %s %s%%   %b📡 ↓%s  ↑%s   %b⏱ %s%b\n'\
+'%b🤖 %s   %b📊 %s tok   %b🏷️  %s%b\n'\
+'%b🎀 Solavie %s%b\n' \
         "$CYAN" "$cpu_bar" "$cpu" \
-        "$PURPLE" "$mem_bar" "$mem" "$RST" \
-        "$YELLOW" "$state_ico" "$state_txt" \
-        "$BLUE" "$token_str" "$RST" \
-        "$GRAY" "$remote_status" "$RST" \
-        "$GRAY" "$sep_line" "$RST" \
-        "$GRAY" "$info_line" "$RST"
+        "$PURPLE" "$mem_bar" "$mem" \
+        "$GREEN" "$in_fmt" "$out_fmt" \
+        "$GRAY" "$elapsed" "$RST" \
+        "$YELLOW" "$model_info" \
+        "$BLUE" "$(format_number "$total_output")" \
+        "$GRAY" "$claude_ver" "$RST" \
+        "$CYAN" "$solavie_ver" "$RST"
 
-    # ── 填充剩余行 ──
-    local used_rows=5
+    # 填满剩余行（保持背景一致）
+    local used_rows
+    used_rows=$(printf '%b' "$out" 2>/dev/null | wc -l | tr -d ' ')
+    [ -z "$used_rows" ] && used_rows=3
     for ((i=used_rows; i<pane_h; i++)); do out+=$'\n'; done
 
-    printf '%s' "$out"
+    printf '%b' "$out"
 }
 
-# ── 启动问候 ──────────────────────────────────────────────────────────
+# ── 主循环 ─────────────────────────────────────────────────────────────────
 
-greeting() {
-    clear
-    local pane_w pane_h
-    read -r pane_h pane_w <<< "$(stty size 2>/dev/null)"
-    [ -z "$pane_w" ] || [ "$pane_w" -lt 20 ] && pane_w=50
-
-    local R=$((pane_w - 12))
-    [ "$R" -lt 10 ] && R=10
-
-    printf -v left_sep '%*s' 7 ''; left_sep=${left_sep// /─}
-    printf -v right_sep '%*s' $((R+2)) ''; right_sep=${right_sep// /─}
-
-    printf '%s%s%s%s%s\n' '┌' "$left_sep" '┬' "$right_sep" '┐'
-    printf '│ %-5s │ %-*s │\n' '🎀'   "$R" "小索仪表盘 · 已就绪喵~"
-    printf '%s%s%s%s%s\n' '├' "$left_sep" '┼' "$right_sep" '┤'
-    printf '│ %-5s │ %-*s │\n' '⏳'   "$R" "正在启动监控系统..."
-    printf '%s%s%s%s%s\n' '├' "$left_sep" '┼' "$right_sep" '┤'
-    printf '│ %-5s │ %-*s │\n' '🐱'   "$R" "小索会一直陪着 Master~"
-    printf '%s%s%s%s%s\n' '└' "$left_sep" '┴' "$right_sep" '┘'
-
-    sleep 0.8
-}
-
-# ── 主循环 ────────────────────────────────────────────────────────────
-
-cleanup() {
-    tput cnorm 2>/dev/null || true
-    rm -f "$SESSION_START_FILE" 2>/dev/null || true
-    clear
-    exit 0
-}
+cleanup() { tput cnorm 2>/dev/null || true; clear; exit 0; }
 trap cleanup EXIT INT TERM
-
 tput civis 2>/dev/null || true
 
-main_loop() {
-    local state="$DEFAULT_STATE"
-    local prev_state=""
-
-    init_session_timer
-    greeting
-
-    while true; do
-        local new_state
-        new_state=$(detect_state)
-        [ "$new_state" != "$state" ] && state="$new_state"
-
-        render_minimal "$state"
-        sleep 1
-    done
-}
-
-main_loop
+while true; do
+    render_mac_status
+    sleep 1
+done

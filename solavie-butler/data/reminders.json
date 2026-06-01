@@ -1,0 +1,38 @@
+{
+  "reminders": [
+    {
+      "id": "r260601004236450",
+      "text": "\u91cd\u6784 solavie \u7684 pane1 \u4eea\u8868\u76d8",
+      "type": "due",
+      "project": "solavie",
+      "priority": "high",
+      "created_at": "2026-06-01T00:42:36.013071",
+      "notified": false,
+      "done": false,
+      "due_at": "2026-06-07T09:00:00"
+    },
+    {
+      "id": "r260601004236486",
+      "text": "\u914d\u7f6e solavie \u7684 SSH \u670d\u52a1",
+      "type": "pending",
+      "project": "solavie",
+      "priority": "low",
+      "created_at": "2026-06-01T00:42:36.077291",
+      "notified": false,
+      "done": true,
+      "due_at": "",
+      "completed_at": "2026-06-01"
+    },
+    {
+      "id": "r260601004241537",
+      "text": "\u914d\u7f6e\u7ba1\u5bb6\u7cfb\u7edf\u7684\u54cd\u5e94\u65f6\u95f4",
+      "type": "due",
+      "project": "solavie",
+      "priority": "high",
+      "created_at": "2026-06-01T00:42:41.471907",
+      "notified": true,
+      "done": true,
+      "due_at": "2026-06-01T12:00:00"
+    }
+  ]
+}

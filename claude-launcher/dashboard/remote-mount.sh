@@ -1,15 +1,22 @@
 #!/bin/bash
 # ============================================================================
-# 🌐 远程设备挂载管理 —— IP + MAC 地址双重验证
-# 用法: remote-mount.sh <command> [device_name]
+# 🌐 远程设备管理 —— 按用途分流（NAS 挂载 / 远程终端）
+# 用法: remote-mount.sh <command> [device_name] [args...]
 #
-# 命令:
+# NAS 类型命令:
 #   mount     <设备名>    🔗 SSHFS 挂载
 #   umount    <设备名>    🔌 卸载
+#
+# 远程终端类型命令:
+#   exec      <设备名> <命令>  🖥️ 在远程终端执行命令
+#   engage    <设备名>        🚀 进入远控模式
+#   disengage [设备名]        ⏹ 退出远控模式
+#
+# 通用命令:
 #   connect   <设备名>    🌐 持久 SSH 连接
 #   disconnect<设备名>    ❌ 断开 SSH
 #   status                📋 查看全部设备状态
-#   status-line           📊 单行状态（供仪表盘用）
+#   status-line           📊 设备列表（供仪表盘用）
 # ============================================================================
 
 set -euo pipefail
@@ -164,10 +171,11 @@ verify_mac() {
 # 解析设备配置字符串，输出管道分隔字段
 parse_device() {
     local entry="$1"
-    # 格式: name|user|ip|port|path|mac
+    # 格式: name|user|ip|port|path|mac|type
     local IFS='|'
-    read -r name user ip port path mac <<< "$entry"
-    echo "$name|$user|$ip|$port|$path|$mac"
+    read -r name user ip port path mac type <<< "$entry"
+    type="${type:-nas}"  # 未指定用途时默认 nas（向下兼容）
+    echo "$name|$user|$ip|$port|$path|$mac|$type"
 }
 
 # 按名称或 IP 查找设备
@@ -293,7 +301,7 @@ cmd_disconnect() {
     local entry
     entry=$(find_device "$name") || { echo -e "${RED}❌ 未找到设备: $name${NC}"; return 1; }
 
-    IFS='|' read -r name user ip port path mac <<< "$(parse_device "$entry")"
+    IFS='|' read -r name user ip port path mac type <<< "$(parse_device "$entry")"
 
     echo -e "${CYAN}🔌 正在断开 $name ...${NC}"
     if ssh -O stop -o ControlPath="$CONTROL_PATH" "${user}@${ip}" 2>/dev/null; then
@@ -301,6 +309,101 @@ cmd_disconnect() {
     else
         echo -e "${YELLOW}ℹ️  $name 未建立持久连接${NC}"
     fi
+}
+
+# ============================================================================
+# 🖥️ 远程终端执行
+# ============================================================================
+
+cmd_exec() {
+    local name="$1"
+    shift 2>/dev/null
+    [ -z "$name" ] && { echo -e "${RED}❌ 用法: $0 exec <设备名> <命令...>${NC}"; return 1; }
+    [ $# -eq 0 ] && { echo -e "${RED}❌ 请指定要执行的命令${NC}"; return 1; }
+
+    local entry
+    entry=$(find_device "$name") || { echo -e "${RED}❌ 未找到设备: $name${NC}"; return 1; }
+
+    IFS='|' read -r name user ip port path mac type <<< "$(parse_device "$entry")"
+
+    local cmd="$*"
+    echo -e "${CYAN}🖥️  远程执行 [${name}] ${cmd}${NC}"
+    echo -e "${GRAY}─── 远程输出 ───${NC}"
+    ssh -o ControlPath="$CONTROL_PATH" -p "$port" "${user}@${ip}" "$cmd"
+    local rc=$?
+    echo -e "${GRAY}─── 退出码: ${rc} ───${NC}"
+    return $rc
+}
+
+# ============================================================================
+# 🚀 远控模式管理
+# ============================================================================
+
+ENGAGE_FILE="/tmp/claude-remote-engaged.json"
+
+cmd_engage() {
+    local name="$1"
+    [ -z "$name" ] && { echo -e "${RED}❌ 用法: $0 engage <设备名>${NC}"; return 1; }
+
+    local entry
+    entry=$(find_device "$name") || { echo -e "${RED}❌ 未找到设备: $name${NC}"; return 1; }
+
+    IFS='|' read -r name user ip port path mac type <<< "$(parse_device "$entry")"
+
+    # 只允许 remote 类型
+    if [ "$type" != "remote" ]; then
+        echo -e "${RED}❌ $name 是 [${type}] 类型设备，不支持远控模式${NC}"
+        echo -e "  ${YELLOW}仅 [remote] 类型的远程终端可使用远控喵～${NC}"
+        return 1
+    fi
+
+    # 检查 SSH 连接，不存在则自动建立
+    if ! ssh -O check -o ControlPath="$CONTROL_PATH" "${user}@${ip}" 2>/dev/null; then
+        echo -e "${YELLOW}⚠️  未建立 SSH 持久连接，正在连接...${NC}"
+        ssh -fN -o ControlMaster=yes -o ControlPath="$CONTROL_PATH" \
+            -p "$port" "${user}@${ip}" || {
+            echo -e "${RED}❌ SSH 连接失败${NC}"
+            return 1
+        }
+    fi
+
+    # 写入远控标记文件
+    cat > "$ENGAGE_FILE" <<EOF
+{
+  "device": "$name",
+  "user": "$user",
+  "ip": "$ip",
+  "port": $port,
+  "shell": "$path",
+  "engaged_at": "$(date +%Y-%m-%dT%H:%M:%S)",
+  "type": "remote"
+}
+EOF
+
+    echo -e "${GREEN}✅ 已进入远控模式: ${CYAN}${name}${NC}${NC}"
+    echo -e "  ${YELLOW}💡 现在使用 ${CYAN}exec${NC} 发送指令到远程设备${NC}"
+    echo -e "  ${YELLOW}💡 使用 ${CYAN}disengage${NC} 退出远控模式${NC}"
+}
+
+cmd_disengage() {
+    local name="${1:-}"
+
+    if [ ! -f "$ENGAGE_FILE" ]; then
+        echo -e "${YELLOW}ℹ️  当前未在远控模式${NC}"
+        return 0
+    fi
+
+    local current_device
+    current_device=$(jq -r '.device // ""' "$ENGAGE_FILE" 2>/dev/null)
+
+    if [ -n "$name" ] && [ "$name" != "$current_device" ]; then
+        echo -e "${YELLOW}⚠️  当前远控设备是 ${CYAN}${current_device}${NC}，不是 ${name}${NC}"
+        return 1
+    fi
+
+    rm -f "$ENGAGE_FILE"
+    echo -e "${GREEN}✅ 已退出远控模式${NC}"
+    echo -e "  ${YELLOW}💡 已回到本地操作喵～${NC}"
 }
 
 # ============================================================================
@@ -317,20 +420,17 @@ cmd_status() {
         echo ""
     else
         for entry in "${REMOTE_DEVICES[@]}"; do
-            IFS='|' read -r name user ip port path mac <<< "$(parse_device "$entry")"
+            IFS='|' read -r name user ip port path mac type <<< "$(parse_device "$entry")"
+            type="${type:-nas}"
             local mount_point="$REMOTE_MOUNT_BASE/$name"
             local is_ts=false
             is_tailscale_ip "$ip" || is_tailscale_device "$mac" && is_ts=true
 
-            # 检查挂载状态
-            local mounted=false
-            mount | grep -qF "$mount_point" && mounted=true
-
-            # 检查 SSH ControlMaster 连接
+            # ── SSH 连接检查 ──
             local ssh_alive=false
             ssh -O check -o ControlPath="$CONTROL_PATH" "${user}@${ip}" 2>/dev/null && ssh_alive=true
 
-            # 在线检测（Tailscale 用 ts ping，局域网用普通 ping）
+            # ── 在线检测 ──
             local online=false
             if $is_ts; then
                 tailscale ping -c 1 --timeout 2s "$ip" &>/dev/null && online=true
@@ -338,62 +438,77 @@ cmd_status() {
                 ping -c 1 -W 1 "$ip" &>/dev/null && online=true
             fi
 
-            local icon net_tag status_txt
-            $is_ts && net_tag=" 🔵TS" || net_tag=""
+            # ── 用途标签 ──
+            local type_tag net_tag
+            $is_ts && net_tag="🌐 Tailscale" || net_tag=""
+            if [ "$type" = "nas" ]; then
+                type_tag="${GREEN}[NAS]${NC}"
+            elif [ "$type" = "remote" ]; then
+                type_tag="${CYAN}[REMOTE]${NC}"
+            else
+                type_tag="${YELLOW}[${type}]${NC}"
+            fi
 
-            if $mounted; then
-                icon="🟢"
-                status_txt="已挂载${net_tag}"
-            elif $ssh_alive; then
-                icon="🟡"
-                status_txt="SSH 已连接${net_tag}"
+            # ── 状态行 ──
+            local icon
+            if $ssh_alive; then
+                icon="${GREEN}🟢${NC}"
             elif $online; then
-                icon="🔵"
-                status_txt="在线（未连接）"
+                icon="${BLUE}🔵${NC}"
             else
                 icon="⚫"
-                status_txt="离线"
             fi
 
-            echo -e "  ${icon} ${CYAN}${name}${NC} (${user}@${ip}:${port})"
-            echo -e "     📂 ${path}"
-            if $is_ts; then
-                echo -e "     🖥️  🌐 Tailscale 设备（无需 MAC 验证）"
-            else
-                echo -e "     🖥️  期望 MAC: ${mac}"
+            echo -e "  ${icon} ${type_tag} ${CYAN}${name}${NC} (${user}@${ip}:${port})"
+
+            if [ "$type" = "nas" ]; then
+                # ── NAS 类型：显示挂载状态 ──
+                local mounted=false
+                mount | grep -qF "$mount_point" && mounted=true
+                local mount_status
+                $mounted && mount_status="${GREEN}✅ 已挂载${NC}" || mount_status="${RED}❌ 未挂载${NC}"
+                echo -e "     📂 ${path}  →  📍 ${mount_point}"
+                echo -e "     🔗 SSH: $($ssh_alive && echo "${GREEN}✅${NC}" || echo "${RED}❌${NC}")   📁 挂载: ${mount_status}   🖥️  $($online && echo "${GREEN}在线${NC}" || echo "${RED}离线${NC}")"
+            elif [ "$type" = "remote" ]; then
+                # ── Remote 类型：显示远控状态 ──
+                local engaged=false
+                [ -f "$ENGAGE_FILE" ] && [ "$(jq -r '.device // ""' "$ENGAGE_FILE" 2>/dev/null)" = "$name" ] && engaged=true
+                local engage_status
+                $engaged && engage_status="${GREEN}🚀 远控中${NC}" || engage_status="${YELLOW}💤 未激活${NC}"
+                echo -e "     🖥️ Shell: ${path}  ${net_tag}"
+                echo -e "     🔗 SSH: $($ssh_alive && echo "${GREEN}✅${NC}" || echo "${RED}❌${NC}")   🚀 远控: ${engage_status}   🖥️  $($online && echo "${GREEN}在线${NC}" || echo "${RED}离线${NC}")"
             fi
-            $mounted && echo -e "     📍 本地: ${mount_point}"
-            echo -e "     状态: ${status_txt}"
+
             echo ""
         done
     fi
 
-    # ── Tailscale 网络状态概览 ──
+    # ── Tailscale 网络概览 ──
     if command -v tailscale &>/dev/null; then
         local ts_devices
         ts_devices=$(tailscale status 2>/dev/null | head -20) || true
         if [ -n "$ts_devices" ]; then
-            local ts_count
+            local ts_count ts_self
             ts_count=$(echo "$ts_devices" | grep -v '^#' | wc -l | tr -d ' ')
-            local ts_self
             ts_self=$(echo "$ts_devices" | head -1 | awk '{print $2}')
             echo -e "${CYAN}🔵 Tailscale 网络概览${NC}"
             echo -e "  ${GRAY}Tailnet 设备总数: ${ts_count}${NC}"
-            echo -e "  ${GRAY}本机在 Tailnet 名: ${ts_self}${NC}"
-            echo -e "  运行 ${CYAN}tailscale status${NC} 查看全部设备"
+            echo -e "  ${GRAY}本机: ${ts_self}${NC}"
+            echo -e "  运行 ${CYAN}tailscale status${NC} 查看全部"
         fi
         echo ""
     fi
 
-
-    # ── macFUSE 状态（挂载依赖） ──
-    if ! check_macfuse "" &>/dev/null; then
-        echo -e "${YELLOW}🔌 macFUSE 状态: 未就绪${NC}"
-        echo -e "  ${GRAY}SSH 连接可用，但需要加载 macFUSE 才能挂载目录${NC}"
-        echo -e "  ${GRAY}方法: sudo kextload /Library/Filesystems/macfuse.fs/Contents/PlugIns/macfuse.kext${NC}"
+    # ── 远控模式提示 ──
+    if [ -f "$ENGAGE_FILE" ]; then
+        local ed
+        ed=$(jq -r '.device // "?"' "$ENGAGE_FILE" 2>/dev/null)
+        echo -e "${GREEN}🚀 当前会话处于远控模式: ${CYAN}${ed}${NC}${NC}"
+        echo -e "  ${YELLOW}使用 disengage 退出远控喵～${NC}"
         echo ""
     fi
-    echo -e "${GRAY}使用: $0 <mount|umount|connect|disconnect> <设备名>${NC}"
+
+    echo -e "${GRAY}常用命令: mount|umount (NAS) / exec|engage|disengage (REMOTE) / connect|disconnect (通用)${NC}"
 }
 
 # ============================================================================
@@ -401,31 +516,60 @@ cmd_status() {
 # ============================================================================
 
 cmd_status_line() {
-    local result=""
+    # ── 远控模式优先 ──
+    if [ -f "$ENGAGE_FILE" ]; then
+        local device
+        device=$(jq -r '.device // "?"' "$ENGAGE_FILE" 2>/dev/null)
+        echo "🚀 远控中: ${device}"
+        return
+    fi
+
+    local has_mount=false has_ssh=false has_ts_online=false
 
     for entry in "${REMOTE_DEVICES[@]}"; do
         local name="${entry%%|*}"
-        local ip
-        ip=$(echo "$entry" | cut -d'|' -f3)
+        local rest="${entry#*|}"
+        local user="${rest%%|*}"; rest="${rest#*|}"
+        local ip="${rest%%|*}"; rest="${rest#*|}"
+        local port="${rest%%|*}"; rest="${rest#*|}"
+        local path="${rest%%|*}"; rest="${rest#*|}"
+        local mac="${rest%%|*}"; rest="${rest#*|}"
+        local type="${rest%%|*}"
+        type="${type:-nas}"
+
         local mount_point="$REMOTE_MOUNT_BASE/$name"
 
-        if mount | grep -qF "$mount_point" 2>/dev/null; then
-            echo "🌐 ${name} (${ip}) ✅"
+        # 检查 SSH
+        local ssh_ok=false
+        ssh -O check -o ControlPath="$CONTROL_PATH" "${user}@${ip}" 2>/dev/null && ssh_ok=true
+
+        if [ "$type" = "nas" ] && $ssh_ok; then
+            if mount | grep -qF "$mount_point" 2>/dev/null; then
+                echo "📁 ${name} (${ip}) ✅"
+                return
+            fi
+            $has_mount=true
+        fi
+
+        if [ "$type" = "remote" ] && $ssh_ok; then
+            echo "🖥️ ${name} (${ip})"
             return
         fi
+
+        $ssh_ok && $has_ssh=true
     done
 
-    # 无挂载设备时，看 tailscale 有没有在线
+    # 无挂载/SSH，看 Tailscale
     if command -v tailscale &>/dev/null; then
         local ts_online
         ts_online=$(tailscale status 2>/dev/null | grep -v '^#' | grep -v '($' | wc -l | tr -d ' ') || true
         if [ -n "$ts_online" ] && [ "$ts_online" -gt 0 ]; then
-            echo "🌐 Tailscale 在线 · ${ts_online} 设备"
+            echo "🌐 Tailscale · ${ts_online} 在线"
             return
         fi
     fi
 
-    echo "🌐 远程设备：未连接"
+    echo "🌐 未连接"
 }
 
 # ============================================================================
@@ -445,6 +589,15 @@ case "${1:-}" in
     disconnect|d)
         cmd_disconnect "${2:-}"
         ;;
+    exec|e)
+        shift; cmd_exec "$@"
+        ;;
+    engage|en)
+        cmd_engage "${2:-}"
+        ;;
+    disengage|dg)
+        cmd_disengage "${2:-}"
+        ;;
     status|s|st)
         cmd_status
         ;;
@@ -452,17 +605,24 @@ case "${1:-}" in
         cmd_status_line
         ;;
     *)
-        echo -e "${CYAN}🌐 远程设备管理 (IP + MAC 双重验证)${NC}"
+        echo -e "${CYAN}🌐 远程设备管理 (按用途分流)${NC}"
         echo ""
-        echo "用法: $0 <command> [设备名]"
+        echo "用法: $0 <command> [设备名] [参数...]"
         echo ""
-        echo "命令:"
+        echo "NAS 类型命令:"
         echo "  mount     <设备名>   🔗 SSHFS 挂载"
         echo "  umount    <设备名>   🔌 卸载"
+        echo ""
+        echo "远程终端类型命令:"
+        echo "  exec      <设备名>   🖥️ 在远程终端执行命令"
+        echo "  engage    <设备名>   🚀 进入远控模式"
+        echo "  disengage [设备名]   ⏹ 退出远控模式"
+        echo ""
+        echo "通用命令:"
         echo "  connect   <设备名>   🌐 持久 SSH 连接"
         echo "  disconnect<设备名>   ❌ 断开 SSH"
         echo "  status              📋 查看全部设备状态"
-        echo "  status-line         📊 单行状态（给仪表盘用）"
+        echo "  status-line         📊 设备列表（给仪表盘用）"
         echo ""
         echo ""
         if [ ${#REMOTE_DEVICES[@]} -gt 0 ]; then
