@@ -180,44 +180,64 @@ get_terminal_info() {
     local local_shell
     local_shell=$(basename "${SHELL:-zsh}" 2>/dev/null)
 
-    # 检查 pane2 当前进程
+    # ── 检测 ssh-warden 信号文件（最高优先级） ──
+    local warden_active="/tmp/ssh-warden-active"
+    if [ -f "$warden_active" ]; then
+        local remote_info
+        remote_info=$(cat "$warden_active" 2>/dev/null)
+        [ -n "$remote_info" ] && { echo "💻 ${remote_info}"; return; }
+    fi
+
+    # ── 用 pgrep 扫描系统里活跃的 SSH 连接 ──
+    # 不管在哪个窗格起的 SSH（包括 ! 命令在后台跑的）都能抓到
+    local ssh_target
+    ssh_target=$(pgrep -f 'ssh.*@' 2>/dev/null | head -5 | while read -r pid; do
+        ps -p "$pid" -o args= 2>/dev/null | grep -oE '[a-zA-Z0-9._-]+@[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -1
+    done | head -1)
+    if [ -n "$ssh_target" ]; then
+        local ssh_user="${ssh_target%@*}"
+        local ssh_ip="${ssh_target#*@}"
+        for entry in "${REMOTE_DEVICES[@]}"; do
+            local dev_name="${entry%%|*}"
+            local dev_ip dev_shell
+            dev_ip=$(echo "$entry" | cut -d'|' -f3)
+            dev_shell=$(echo "$entry" | cut -d'|' -f5)
+            if [ "$dev_ip" = "$ssh_ip" ]; then
+                echo "💻 ${dev_name}(${dev_ip}): ${dev_shell}"
+                return
+            fi
+        done
+        # 匹配到 IP 但不在设备列表里也显示
+        echo "💻 ${ssh_target}"
+        return
+    fi
+
+    # ── 检查 pane2 当前进程（传统方式：直接在终端里 ssh） ──
     local pane2_cmd
     pane2_cmd=$(tmux display-message -t "${SESSION_NAME}:claude.2" -p '#{pane_current_command}' 2>/dev/null)
 
     if [ "$pane2_cmd" = "ssh" ]; then
-        # ── 优先检测 ssh-warden 信号文件 ──
-        local warden_active="/tmp/ssh-warden-active"
-        if [ -f "$warden_active" ]; then
-            local remote_info
-            remote_info=$(cat "$warden_active" 2>/dev/null)
-            [ -n "$remote_info" ] && { echo "💻 ${remote_info}"; return; }
-        fi
-
-        # ── 备用：从 pane 标题匹配远程设备 ──
         local pane_title
         pane_title=$(tmux display-message -t "${SESSION_NAME}:claude.2" -p '#{pane_title}' 2>/dev/null)
 
-        # 在 REMOTE_DEVICES 中查找匹配
         for entry in "${REMOTE_DEVICES[@]}"; do
             local dev_name="${entry%%|*}"
-            local dev_user dev_ip dev_port dev_shell
+            local dev_ip dev_shell
             dev_ip=$(echo "$entry" | cut -d'|' -f3)
-            dev_user=$(echo "$entry" | cut -d'|' -f2)
-            dev_port=$(echo "$entry" | cut -d'|' -f4)
             dev_shell=$(echo "$entry" | cut -d'|' -f5)
 
-            # 通过 IP 或设备名匹配 pane 标题
             if [[ "$pane_title" == *"${dev_ip}"* ]] || [[ "$pane_title" == *"${dev_name}"* ]]; then
                 echo "💻 ${dev_name}(${dev_ip}): ${dev_shell}"
                 return
             fi
         done
 
-        # 未匹配到已知设备 — 显示原始标题
         [ -n "$pane_title" ] && echo "💻 SSH→${pane_title}" || echo "💻 SSH 已连接"
-    else
-        echo "💻 ${local_host}(${local_shell})"
+        return
     fi
+
+    # ── 兜底：本机 ──
+    echo "💻 ${local_host}(${local_shell})"
 }
 
 get_nas_mount() {
