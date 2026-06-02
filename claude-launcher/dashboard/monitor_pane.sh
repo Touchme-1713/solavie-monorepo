@@ -97,22 +97,11 @@ get_elapsed_time() {
     fi
 }
 
-# ── Git 信息 ────────────────────────────────────────────────────
-
-get_git_branch() {
-    git -C "$PROJECT_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo ""
-}
-
-get_git_modified() {
-    local n
-    n=$(git -C "$PROJECT_ROOT" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
-    [ "$n" -gt 0 ] && echo "✚${n}" || echo ""
-}
+# ── Git 信息（保留供外部调用） ────────────────────────────────────
 
 get_git_last_commit() {
     local msg
     msg=$(git -C "$PROJECT_ROOT" log --oneline -1 2>/dev/null) || { echo ""; return; }
-    # 截断到 22 字符防止溢出 28 列宽
     echo "${msg:0:22}"
 }
 
@@ -196,7 +185,15 @@ get_terminal_info() {
     pane2_cmd=$(tmux display-message -t "${SESSION_NAME}:claude.2" -p '#{pane_current_command}' 2>/dev/null)
 
     if [ "$pane2_cmd" = "ssh" ]; then
-        # SSH 连接中 — 尝试从 pane 标题匹配远程设备
+        # ── 优先检测 ssh-warden 信号文件 ──
+        local warden_active="/tmp/ssh-warden-active"
+        if [ -f "$warden_active" ]; then
+            local remote_info
+            remote_info=$(cat "$warden_active" 2>/dev/null)
+            [ -n "$remote_info" ] && { echo "💻 ${remote_info}"; return; }
+        fi
+
+        # ── 备用：从 pane 标题匹配远程设备 ──
         local pane_title
         pane_title=$(tmux display-message -t "${SESSION_NAME}:claude.2" -p '#{pane_title}' 2>/dev/null)
 
@@ -270,9 +267,7 @@ render_minimal() {
     local token_str
     token_str="$(format_number "$total_output")tok"
 
-    local branch modified elapsed
-    branch=$(get_git_branch)
-    modified=$(get_git_modified)
+    local elapsed
     elapsed=$(get_elapsed_time)
     local term_status
     term_status=$(get_terminal_info)
@@ -281,14 +276,17 @@ render_minimal() {
     local RST='\033[0m'   CYAN='\033[36m'   PURPLE='\033[35m'
     local YELLOW='\033[33m'   BLUE='\033[34m'   GRAY='\033[90m'
 
-    # ── 批量构建输出（2行4列紧凑版，每项固定宽度对齐） ──
+    # ── 批量构建输出（2行紧凑版，每行固定宽度对齐） ──
     # 回行首 + 清光标到末尾（\033[H\033[J），然后逐行写，一次性输出
     local out
 
     # 补齐+截断辅助：用 Python 计算显示宽度，追加空格或截断到目标宽度
-    # 每行4项，各间隔3空格：每项宽 = (pane_w - 9) / 4
-    local item_w=$(( (pane_w - 9) / 4 ))
-    [ "$item_w" -lt 15 ] && item_w=15
+    # 第1行4列：item_w1 = (pane_w - 9) / 4
+    # 第2行3列：item_w2 = (pane_w - 6) / 3（去掉 Git，SSH 状态独占更多空间）
+    local item_w1=$(( (pane_w - 9) / 4 ))
+    [ "$item_w1" -lt 15 ] && item_w1=15
+    local item_w2=$(( (pane_w - 6) / 3 ))
+    [ "$item_w2" -lt 20 ] && item_w2=20
     pad_item() {
         local s="$1" w="$2"
         python3 -c "
@@ -326,17 +324,16 @@ render_minimal() {
 
     printf -v out \
         '\033[H\033[J%b%s   %b%s   %b%s   %b%s%b\n' \
-        "$CYAN" "$(pad_item "$item1" "$item_w")" \
-        "$PURPLE" "$(pad_item "$item2" "$item_w")" \
-        "$YELLOW" "$(pad_item "$item3" "$item_w")" \
-        "$GRAY" "$(pad_item "$item4" "$item_w")" "$RST"
+        "$CYAN" "$(pad_item "$item1" "$item_w1")" \
+        "$PURPLE" "$(pad_item "$item2" "$item_w1")" \
+        "$YELLOW" "$(pad_item "$item3" "$item_w1")" \
+        "$GRAY" "$(pad_item "$item4" "$item_w1")" "$RST"
 
-    # 第2行：🤖 模型 | 📊 Token | 💻 终端 | 🌱 Git
-    printf -v line2 '%s   %s   %s   %s' \
-        "$(pad_item "🤖 ${LLM_SERVER_LABEL}" "$item_w")" \
-        "$(pad_item "📊 ${token_str}" "$item_w")" \
-        "$(pad_item "$term_status" "$item_w")" \
-        "$(pad_item "🌱 ${branch} ${modified}" "$item_w")"
+    # 第2行：🤖 模型 | 📊 Token | 💻 终端（去掉 Git，SSH 状态独占一整列）
+    printf -v line2 '%s   %s   %s' \
+        "$(pad_item "🤖 ${LLM_SERVER_LABEL}" "$item_w2")" \
+        "$(pad_item "📊 ${token_str}" "$item_w2")" \
+        "$(pad_item "$term_status" "$item_w2")"
 
     out+="$line2"
 
