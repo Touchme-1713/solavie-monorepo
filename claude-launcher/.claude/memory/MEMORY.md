@@ -7,3 +7,4 @@
 - [Solavie V1.0 里程碑](solavie-v1.0-milestone.md) — V1.0 正式落地，布局定型，下一阶段基础功能深化喵~
 - [Solavie V2.0 方向](solavie-v2.0-direction.md) — V2.0 核心技术方向：解决长对话中行为准则遵守问题
 - [V1.11 自检说明](v1.11-selfcheck.md) — Solavie 架构全景、子系统职责、数据流、运行状态（2026-06-02 自检）
+- [🔮 Photine 反射层架构](photine-architecture.md) — V2.0 人格反射系统：LoRA 热更新、插件体系、分布式演进规划（2026-06-03 归档）
