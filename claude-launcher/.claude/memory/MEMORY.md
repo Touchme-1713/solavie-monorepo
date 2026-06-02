@@ -1,0 +1,7 @@
+- [🔐 ssh-warden](ssh-warden.md) — SSH 远程服务器管家，登记/密钥/连接/执行全流程管理
+- [腾讯云龙虾 🦞](tencent-cloud-lobster.md) — ubuntu@134.175.196.135:22，由 ssh-warden 管理
+- [自检模式](self-check-mode.md) — Master 说"自检模式"时：cd 到项目根目录 → 展示完整项目索引 → 检查管家状态 → 待命
+- [小索管家系统](butler-system.md) — cv 伴生工具的数据位置、命令用法、Claude 集成约定
+- [项目完整索引](project-reference.md) — claude-launcher + solavie-butler 两项目完整结构、脚本说明、排错指南
+- [pane1 布局](pane1-layout.md) — 监控窗格的行列布局、widget 对照表、格式参数喵~
+- [Solavie V1.0 里程碑](solavie-v1.0-milestone.md) — V1.0 正式落地，布局定型，下一阶段基础功能深化喵~
