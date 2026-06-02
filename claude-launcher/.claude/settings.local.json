@@ -1,0 +1,44 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:dev.to)",
+
+      "Skill(catgirl-config)",
+
+      "Bash(./cv *)",
+      "Bash(./warden.sh *)",
+      "Bash(ssh-warden *)",
+      "Bash(.claude/skills/catgirl-config/scripts/config-manager.sh *)",
+      "Bash(tmux display-message *)",
+      "Bash(tmux capture-pane *)",
+      "Bash(tmux list-panes *)",
+      "Bash(tmux select-pane *)",
+      "Bash(tmux send-keys *)",
+
+      "Bash(git status *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git log *)",
+      "Bash(git diff *)",
+
+      "Read(//Users/clstmleng/Projects/**)",
+      "Read(//Users/clstmleng/.claude/**)",
+      "Read(//tmp/**)",
+      "Read(//private/tmp/**)",
+
+      "Bash(env)",
+      "Bash(command -v *)",
+      "Bash(pgrep *)",
+      "Bash(hostname *)",
+      "Bash(sysctl *)",
+      "Bash(vm_stat *)",
+      "Bash(date *)",
+      "Bash(ps *)",
+      "Bash(stty size *)",
+      "Bash(printf *)"
+    ]
+  }
+}
