@@ -120,6 +120,11 @@ tmux send-keys -t "$SESSION_NAME:claude.0" "bash '$CATGIRL_SCRIPT'" Enter
 tmux send-keys -t "$SESSION_NAME:claude.1" "bash '$MONITOR_SCRIPT'" Enter
 tmux send-keys -t "$SESSION_NAME:claude.2" "clear" Enter
 
+# ── 注册 window-resized 钩子：窗口缩放时动态调整窗格比例 ─────────────
+# 每次终端缩放（如全屏/非全屏切换、窗口拖拽）自动按 config.sh 百分比重算
+RESIZE_HOOK_SCRIPT="$SCRIPT_DIR/dashboard/resize-layout.sh"
+tmux set-hook -t "$SESSION_NAME" window-resized "run-shell \"bash $RESIZE_HOOK_SCRIPT #{window_width} #{window_height}\""
+
 # 底栏等待一下后启动 Claude Code
 sleep 0.8
 tmux send-keys -t "$SESSION_NAME:claude.3" "cd '$SCRIPT_DIR' && claude" Enter
