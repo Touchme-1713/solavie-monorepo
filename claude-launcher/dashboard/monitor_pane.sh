@@ -281,12 +281,9 @@ render_minimal() {
     local out
 
     # 补齐+截断辅助：用 Python 计算显示宽度，追加空格或截断到目标宽度
-    # 第1行4列：item_w1 = (pane_w - 9) / 4
-    # 第2行3列：item_w2 = (pane_w - 6) / 3（去掉 Git，SSH 状态独占更多空间）
+    # item_w1 为网格基准：第1行4列 / 第2行前2列共用
     local item_w1=$(( (pane_w - 9) / 4 ))
     [ "$item_w1" -lt 15 ] && item_w1=15
-    local item_w2=$(( (pane_w - 6) / 3 ))
-    [ "$item_w2" -lt 20 ] && item_w2=20
     pad_item() {
         local s="$1" w="$2"
         python3 -c "
@@ -329,11 +326,13 @@ render_minimal() {
         "$YELLOW" "$(pad_item "$item3" "$item_w1")" \
         "$GRAY" "$(pad_item "$item4" "$item_w1")" "$RST"
 
-    # 第2行：🤖 模型 | 📊 Token | 💻 终端（去掉 Git，SSH 状态独占一整列）
+    # 第2行：🤖 模型 | 📊 Token | 💻 终端（对齐第1行列格）
+    # 前 2 项用 item_w1 对齐第1行的第1、2列
+    # 第 3 项跨第3+4列宽 (2*item_w1+3)，SSH 状态不再被截断
     printf -v line2 '%s   %s   %s' \
-        "$(pad_item "🤖 ${LLM_SERVER_LABEL}" "$item_w2")" \
-        "$(pad_item "📊 ${token_str}" "$item_w2")" \
-        "$(pad_item "$term_status" "$item_w2")"
+        "$(pad_item "🤖 ${LLM_SERVER_LABEL}" "$item_w1")" \
+        "$(pad_item "📊 ${token_str}" "$item_w1")" \
+        "$(pad_item "$term_status" "$((item_w1 * 2 + 3))")"
 
     out+="$line2"
 
