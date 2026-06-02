@@ -5,3 +5,5 @@
 - [项目完整索引](project-reference.md) — claude-launcher + solavie-butler 两项目完整结构、脚本说明、排错指南
 - [pane1 布局](pane1-layout.md) — 监控窗格的行列布局、widget 对照表、格式参数喵~
 - [Solavie V1.0 里程碑](solavie-v1.0-milestone.md) — V1.0 正式落地，布局定型，下一阶段基础功能深化喵~
+- [Solavie V2.0 方向](solavie-v2.0-direction.md) — V2.0 核心技术方向：解决长对话中行为准则遵守问题
+- [V1.11 自检说明](v1.11-selfcheck.md) — Solavie 架构全景、子系统职责、数据流、运行状态（2026-06-02 自检）
