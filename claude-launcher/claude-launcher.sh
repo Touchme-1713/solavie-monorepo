@@ -118,7 +118,7 @@ tmux split-window -v -p $p1b_pct
 # 发送启动命令
 tmux send-keys -t "$SESSION_NAME:claude.0" "bash '$CATGIRL_SCRIPT'" Enter
 tmux send-keys -t "$SESSION_NAME:claude.1" "bash '$MONITOR_SCRIPT'" Enter
-tmux send-keys -t "$SESSION_NAME:claude.2" "clear" Enter
+tmux send-keys -t "$SESSION_NAME:claude.2" "bash '$SCRIPT_DIR/dashboard/terminal_guard.sh'" Enter
 
 # ── 注册 window-resized 钩子：窗口缩放时动态调整窗格比例 ─────────────
 # 每次终端缩放（如全屏/非全屏切换、窗口拖拽）自动按 config.sh 百分比重算
