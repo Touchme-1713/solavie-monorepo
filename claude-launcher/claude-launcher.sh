@@ -126,7 +126,7 @@ tmux send-keys -t "$SESSION_NAME:claude.3" "cd '$SCRIPT_DIR' && claude" Enter
 
 # ── tmux 窗口美化与交互配置 ───────────────────────────────────────────
 tmux set-option -t "$SESSION_NAME" status off          # 隐藏 tmux 状态栏（用我们的仪表盘替代）
-tmux set-option -t "$SESSION_NAME" window-style "bg=#1D1D2B"  # 深空蓝终端背景喵~
+tmux set-option -t "$SESSION_NAME" window-style "bg=#303641"  # 灰蓝调终端背景喵~
 tmux set-option -t "$SESSION_NAME" pane-border-status top
 tmux set-option -t "$SESSION_NAME" pane-border-format " #{pane_index} "
 tmux select-pane -t "$SESSION_NAME:claude.0" -T "🐱 猫娘动画"
