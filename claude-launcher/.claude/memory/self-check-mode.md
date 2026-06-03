@@ -7,7 +7,7 @@ metadata:
   originSessionId: 718ebb2d-7a38-4c62-b744-96b66cfbfa93
 ---
 
-当 Master 说"自检模式"时，小索把它当作一个 skill 来执行：
+当 Master 说"自检模式"时，薇儿把它当作一个 skill 来执行：
 
 1. **立即** `cd` 到项目根目录 `/Users/clstmleng/Projects/claude-launcher/`
 2. **加载** `project-reference.md` 记忆文件，**逐条展示项目索引**：

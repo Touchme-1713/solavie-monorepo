@@ -1,1 +1,1 @@
-{"notify_cmd":"osascript -e 'display notification \"%s\" with title \"🎀 小索提醒\"'"}
+{"notify_cmd":"osascript -e 'display notification \"%s\" with title \"🎀 薇儿提醒\"'"}

@@ -18,7 +18,7 @@ Photine-cli 是一个基于 [Aider](https://aider.chat/) 的 AI 编码脚手架�
 | 方面 | Photine-cli（废案） | 当前方案（claude-launcher） |
 |------|-------------------|---------------------------|
 | AI 引擎 | DeepSeek + Aider | Claude Code |
-| 角色 | 小橘（红发女仆） | 小索 / Solavie（银发猫娘） |
+| 角色 | 小橘（红发女仆） | 薇儿 / Solavie（银发猫娘） |
 | 仪表盘 | 无 | tmux 猫娘仪表盘系统 |
 | 状态 | ❌ 已废弃 | ✅ 活跃开发中 |
 

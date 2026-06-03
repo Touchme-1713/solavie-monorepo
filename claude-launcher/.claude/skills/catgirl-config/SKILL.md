@@ -228,7 +228,7 @@ done
 
 ## TweakCC 集成
 
-如果需要自定义 Claude Code 的思考动词（"Thinking..." → "小索正在思考喵~"）：
+如果需要自定义 Claude Code 的思考动词（"Thinking..." → "薇儿正在思考喵~"）：
 
 ```bash
 # 运行 TweakCC 交互菜单

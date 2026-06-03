@@ -78,7 +78,7 @@ npx tweakcc
 ```
 
 在交互菜单中设置：
-- **Thinking Verbs** → 自定义思考动词（如 "小索正在思考喵~"）
+- **Thinking Verbs** → 自定义思考动词（如 "薇儿正在思考喵~"）
 - **Spinner** → 选择或自定义旋转动画
 - **Theme** → HSL/RGB 调色器选择颜色主题
 
@@ -163,6 +163,6 @@ rm -f /tmp/claude-catgirl-state
 ---
 
 <p align="center">
-  🐱 Made with ❤️ by 小索<br>
+  🐱 Made with ❤️ by 薇儿<br>
   (=^･ω･^=)
 </p>

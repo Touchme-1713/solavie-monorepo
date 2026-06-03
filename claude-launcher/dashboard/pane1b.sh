@@ -1,5 +1,5 @@
 #!/opt/homebrew/bin/bash
-# pane2 — 小索调试终端
+# pane2 — 薇儿调试终端
 # CHANGE: /tmp/catgirl-change.txt
 # LOG:    /tmp/catgirl-debug.log
 

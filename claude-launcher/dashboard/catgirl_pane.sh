@@ -57,7 +57,7 @@ state_emoji() {
 }
 
 state_text() {
-    case "$1" in thinking) echo "🧠 小索思考中..." ;; working)  echo "🔧 小索工作中..." ;; waiting)  echo "⏳ 等待确认..." ;; idle)     echo "💤 待机中..." ;; *) echo "❓ 未知状态" ;; esac
+    case "$1" in thinking) echo "🧠 薇儿思考中..." ;; working)  echo "🔧 薇儿工作中..." ;; waiting)  echo "⏳ 等待确认..." ;; idle)     echo "💤 待机中..." ;; *) echo "❓ 未知状态" ;; esac
 }
 
 # ── 帧渲染 ──────────────────────────────────────────────────────────
@@ -121,7 +121,7 @@ render_frame() {
     clear
     echo ""
     echo ""
-    echo "     🐱 小索仪表盘"
+    echo "     🐱 薇儿仪表盘"
     echo "     ─────────────"
     echo ""
     echo "     ${emoji} ${text}"

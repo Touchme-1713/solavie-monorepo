@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""🎀 小索伴生工具 (Solavie Butler Companion) — 灵感捕获 · 提醒 · 日志
+"""🎀 薇儿伴生工具 (Solavie Butler Companion) — 灵感捕获 · 提醒 · 日志
 
 用法:
   cv idea <text>         记录灵感
@@ -206,7 +206,7 @@ def now_tag():
 
 # 三大项目短名 → 显示名映射
 PROJECT_NAMES = {
-    "solavie": "小索升级",
+    "solavie": "薇儿升级",
     "wuce": "武测事务",
     "newproject": "新项目规划",
     "general": "其他",
@@ -218,7 +218,7 @@ def resolve_project(name):
         return "general"
     name = name.strip().lower()
     ALIASES = {
-        "solavie": "solavie", "小索升级": "solavie", "小索": "solavie",
+        "solavie": "solavie", "薇儿升级": "solavie", "薇儿": "solavie",
         "wuce": "wuce", "武测": "wuce", "武测事务": "wuce",
         "newproject": "newproject", "new-projects": "newproject",
         "新项目": "newproject", "新项目规划": "newproject",
@@ -746,7 +746,7 @@ def cmd_check(argv):
             continue
         if due_at <= now:
             send_notification(
-                "🎀 小索提醒",
+                "🎀 薇儿提醒",
                 f"Master ～ {r['text']} 喵！(=^･ω･^=)",
             )
             r["notified"] = True
@@ -812,7 +812,7 @@ def cmd_today(argv):
 
     # ── 输出 ──
     print(f"\n{C.BOLD}{C.CYAN}╔{'═' * 48}╗{C.RESET}")
-    print(f"{C.BOLD}{C.CYAN}║     🎀 {date_str} · 小索喵报{C.RESET}")
+    print(f"{C.BOLD}{C.CYAN}║     🎀 {date_str} · 薇儿喵报{C.RESET}")
     print(f"{C.BOLD}{C.CYAN}╚{'═' * 48}╝{C.RESET}")
     print()
 
@@ -991,7 +991,7 @@ def cmd_project(argv):
 
 
 def gen_summary():
-    """生成给 Claude 读取的极简摘要（自动调用，小索帮你维护）"""
+    """生成给 Claude 读取的极简摘要（自动调用，薇儿帮你维护）"""
     now = datetime.now()
     vault = load_json(VAULT_FILE, {"ideas": []})
     reminders_data = load_json(REMINDERS_FILE, {"reminders": []})
@@ -1051,7 +1051,7 @@ def gen_summary():
 def cmd_summary(argv):
     """显示摘要"""
     s = gen_summary()
-    print(f"\n  {C.CYAN}🎀 小索摘要{C.RESET}")
+    print(f"\n  {C.CYAN}🎀 薇儿摘要{C.RESET}")
     print(f"  {C.DIM}{s['digest']}{C.RESET}")
     print(f"  {C.DIM}更新于: {s['updated_at'][:19].replace('T', ' ')}{C.RESET}")
     return 0
@@ -1133,7 +1133,7 @@ def main():
     try:
         return handler(args)
     except KeyboardInterrupt:
-        print(f"\n{C.DIM}👋 小索先退下喵～{C.RESET}")
+        print(f"\n{C.DIM}👋 薇儿先退下喵～{C.RESET}")
         return 0
     except Exception as e:
         print(f"{C.RED}⚠ 出错了喵: {e}{C.RESET}")

@@ -377,11 +377,11 @@ greeting() {
     printf -v right_sep '%*s' $((R+2)) ''; right_sep=${right_sep// /─}
 
     printf '%s%s%s%s%s\n' '┌' "$left_sep" '┬' "$right_sep" '┐'
-    printf '│ %-5s │ %-*s │\n' '🎀'   "$R" "小索仪表盘 · 已就绪喵~"
+    printf '│ %-5s │ %-*s │\n' '🎀'   "$R" "薇儿仪表盘 · 已就绪喵~"
     printf '%s%s%s%s%s\n' '├' "$left_sep" '┼' "$right_sep" '┤'
     printf '│ %-5s │ %-*s │\n' '⏳'   "$R" "正在启动监控系统..."
     printf '%s%s%s%s%s\n' '├' "$left_sep" '┼' "$right_sep" '┤'
-    printf '│ %-5s │ %-*s │\n' '🐱'   "$R" "小索会一直陪着 Master~"
+    printf '│ %-5s │ %-*s │\n' '🐱'   "$R" "薇儿会一直陪着 Master~"
     printf '%s%s%s%s%s\n' '└' "$left_sep" '┴' "$right_sep" '┘'
 
     sleep 0.8

@@ -1,13 +1,13 @@
 ---
 name: project-reference
-description: claude-launcher（猫娘仪表盘）与 solavie-butler（小索管家）的完整项目结构索引与脚本说明
+description: claude-launcher（猫娘仪表盘）与 solavie-butler（薇儿管家）的完整项目结构索引与脚本说明
 metadata: 
   node_type: memory
   type: reference
   originSessionId: 22e4e36e-cf48-42c6-ae20-4bb22887e509
 ---
 
-# 🎀 小索工作区 · 完整项目索引
+# 🎀 薇儿工作区 · 完整项目索引
 
 ## 一、项目总览
 
@@ -16,7 +16,7 @@ Master 在 `/Users/clstmleng/Projects/` 下维护两个关联项目：
 | 项目 | 路径 | 用途 |
 |------|------|------|
 | 🐱 claude-launcher | `.../claude-launcher/` | tmux 猫娘仪表盘 — 左栏像素动画 + 右栏系统监控 + 底栏 Claude Code |
-| 🎀 solavie-butler | `.../solavie-butler/` | 小索管家伴生工具 — 离线灵感捕获 + 提醒管理 + 日志记录 + 项目追踪 |
+| 🎀 solavie-butler | `.../solavie-butler/` | 薇儿管家伴生工具 — 离线灵感捕获 + 提醒管理 + 日志记录 + 项目追踪 |
 
 **关系**：solavie-butler 是 claude-launcher 的**扩展层**，提供 Claude 离线时的数据入口。Claude 会话中通过 memory + skills + shell 命令操作两个系统的数据。
 
@@ -58,7 +58,7 @@ SOLAVIE_DISPLAY_VERSION="V${MAJOR}.${MINOR}"
 claude-launcher/
 ├── claude-launcher.sh       # 🚀 入口脚本（动态布局版，当前使用）
 ├── solavie.sh               # 🚀 入口脚本（固定比例版，旧版/备用）
-├── CLAUDE.md                # 📖 小索身份与行为准则
+├── CLAUDE.md                # 📖 薇儿身份与行为准则
 ├── README.md                # 📖 项目说明文档
 ├── tweakcc-preset.json      # 🎨 TweakCC 猫娘主题预设
 ├── .gitignore
@@ -149,7 +149,7 @@ claude-launcher/
   2. Claude session JSON 的状态 + CPU 负载推断
 - **帧渲染**：
   - 有 `frame.txt` → 读取手绘像素画，自动居中 + 水平裁剪防换行
-  - 无 `frame.txt` → 文字 fallback（显示"小索思考中..."等）
+  - 无 `frame.txt` → 文字 fallback（显示薇儿思考中..."等）
 - 支持四种状态：`idle / thinking / working / waiting`
 - 循环间隔由 `POLL_INTERVAL` 控制，检测到状态变化才重绘
 
@@ -177,7 +177,7 @@ claude-launcher/
 | 事件 | 信号 | 触发场景 |
 |------|------|---------|
 | `UserPromptSubmit` | `thinking` | Master 提交问题后 |
-| `PostToolUse` | `working` | 小索执行工具时 |
+| `PostToolUse` | `working` | 薇儿执行工具时 |
 | `SessionStart` | `idle` | 会话开始时 |
 | `Stop` | `idle` | 会话结束时 |
 
@@ -203,11 +203,11 @@ claude-launcher/
 - Spinner 动画（🐱→😺→😸 循环）
 - 粉紫主题配色
 - 用户消息前缀 `💬 Master:`
-- Banner `🐱 小索来啦~`
+- Banner `🐱 薇儿来啦~`
 
 ---
 
-## 三、🎀 solavie-butler —— 小索管家系统
+## 三、🎀 solavie-butler —— 薇儿管家系统
 
 ### 3.1 项目结构
 
@@ -222,7 +222,7 @@ solavie-butler/
 │   ├── summary.json    # 📋 摘要（供 Claude 读取，~200 tokens）
 │   ├── config.json     # ⚙️ 配置（notify_cmd）
 │   ├── projects/       # 📂 三大项目文件目录
-│   │   ├── solavie-upgrade.md  # 🎀 小索升级
+│   │   ├── solavie-upgrade.md  # 🎀 薇儿升级
 │   │   ├── wuce-affairs.md     # 🏢 武测事务
 │   │   └── new-projects.md     # 🚀 新项目规划
 │   ├── check.log       # launchd 检查日志
@@ -338,11 +338,11 @@ cv project rm <id>           删除项目
 
 | 文件 | 用途 |
 |------|------|
-| `butler-system.md` | 小索管家系统的数据位置、命令引用、Claude 集成约定 |
+| `butler-system.md` | 薇儿管家系统的数据位置、命令引用、Claude 集成约定 |
 | `self-check-mode.md` | 自检模式触发行为：cd 到项目根目录，展示本索引 |
 | `project-reference.md` | **本文件** — 完整项目索引与脚本说明 |
 
-### 4.2 CLAUDE.md 中的小索行为（claude-launcher/CLAUDE.md）
+### 4.2 CLAUDE.md 中的薇儿行为（claude-launcher/CLAUDE.md）
 
 关键条款：
 - 每会话自动读取 `data/summary.json` 问好（~200 tokens）
@@ -386,7 +386,7 @@ cv remind "做某事" +30m
 ```
 
 ### 在 Claude 会话中
-- "小索记下来：XXX" → 自动捕获灵感
+- 薇儿记下来：XXX" → 自动捕获灵感
 - "今天咋样喵" → 展示 `cv today`
 - "有什么待办" → 展示 `cv remind ls`
 - "自检模式" → 展示本索引文档

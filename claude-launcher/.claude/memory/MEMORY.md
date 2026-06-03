@@ -1,10 +1,10 @@
 - [🔐 ssh-warden](ssh-warden.md) — SSH 远程服务器管家，登记/密钥/连接/执行全流程管理
 - [腾讯云龙虾 🦞](tencent-cloud-lobster.md) — ubuntu@134.175.196.135:22，由 ssh-warden 管理
 - [自检模式](self-check-mode.md) — Master 说"自检模式"时：cd 到项目根目录 → 展示完整项目索引 → 检查管家状态 → 待命
-- [小索管家系统](butler-system.md) — cv 伴生工具的数据位置、命令用法、Claude 集成约定
+- [薇儿管家系统](butler-system.md) — cv 伴生工具的数据位置、命令用法、Claude 集成约定
 - [项目完整索引](project-reference.md) — claude-launcher + solavie-butler 两项目完整结构、脚本说明、排错指南
 - [pane1 布局](pane1-layout.md) — 监控窗格的行列布局、widget 对照表、格式参数喵~
 - [Solavie V1.0 里程碑](solavie-v1.0-milestone.md) — V1.0 正式落地，布局定型，下一阶段基础功能深化喵~
 - [Solavie V2.0 方向](solavie-v2.0-direction.md) — V2.0 核心技术方向：解决长对话中行为准则遵守问题
 - [V1.11 自检说明](v1.11-selfcheck.md) — Solavie 架构全景、子系统职责、数据流、运行状态（2026-06-02 自检）
-- [🔮 Photine 反射层架构](photine-architecture.md) — 通用反射系统：LoRA 热更新、插件体系、分布式演进。独立于 Solavie，小索是首个应用场景（2026-06-03 归档）
+- [🔮 Photine 反射层架构](photine-architecture.md) — 通用反射系统：LoRA 热更新、插件体系、分布式演进。独立于 Solavie，薇儿是首个应用场景（2026-06-03 归档）
