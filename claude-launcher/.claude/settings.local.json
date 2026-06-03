@@ -34,7 +34,15 @@
       "Bash(ps *)",
       "Bash(stty size *)",
       "Bash(printf *)",
-      "Bash(python3 -m json.tool)"
+      "Bash(python3 -m json.tool)",
+      "Bash(git *)",
+      "Bash(python3 -c \"import readline; print\\('readline OK'\\)\")",
+      "Bash(python3 -c \"import openai; print\\('openai', openai.__version__\\)\")",
+      "Bash(pip3 install *)",
+      "Bash(chmod +x /Users/clstmleng/Projects/story/story.py)",
+      "Bash(python3 -m py_compile /Users/clstmleng/Projects/story/story.py)",
+      "Bash(python3 *)",
+      "Bash(echo \"EXIT: $?\")"
     ]
   }
 }
