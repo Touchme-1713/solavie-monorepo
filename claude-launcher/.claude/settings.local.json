@@ -46,7 +46,12 @@
       "Bash(awk '{print \"第六章实际字符数（含格式）:\", $1}')",
       "Bash(awk '{print \"其中纯中文字数:\", $1}')",
       "Bash(tmux has-session *)",
-      "Bash(tmux list-windows *)"
+      "Bash(tmux list-windows *)",
+      "Bash(sips -s format png -Z 512 ~/Downloads/微信图片_20260604225809_157_23.jpg --out /tmp/wechat_small.png)",
+      "Bash(python *)",
+      "Skill(ttrpg)",
+      "Bash(bash hooks/state-signal.sh idle)",
+      "Bash(echo \"exit: $?\")"
     ]
   },
   "hooks": {
@@ -55,7 +60,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"hooks/state-signal.sh\" thinking",
+            "command": "bash /Users/clstmleng/Projects/claude-launcher/hooks/state-signal.sh thinking",
             "timeout": 2
           }
         ]
@@ -66,7 +71,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"hooks/state-signal.sh\" working",
+            "command": "bash /Users/clstmleng/Projects/claude-launcher/hooks/state-signal.sh working",
             "timeout": 2
           }
         ]
@@ -77,7 +82,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"hooks/state-signal.sh\" idle",
+            "command": "bash /Users/clstmleng/Projects/claude-launcher/hooks/state-signal.sh idle",
             "timeout": 2
           }
         ]
@@ -88,7 +93,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"hooks/state-signal.sh\" idle",
+            "command": "bash /Users/clstmleng/Projects/claude-launcher/hooks/state-signal.sh idle",
             "timeout": 2
           }
         ]
