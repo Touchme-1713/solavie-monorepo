@@ -346,6 +346,8 @@ def settle_quest(state, rating):
 
     # 系数成长
     coef = active["coef"]
+    # 捕获 BOND 旧值用于亲密阈值检测
+    old_bond = state["solavie"]["coefficients"]["BOND"] if coef == "BOND" else None
     if growth > 0:
         old = state["solavie"]["coefficients"][coef]
         state["solavie"]["coefficients"][coef] = round(
@@ -355,6 +357,10 @@ def settle_quest(state, rating):
         state["solavie"]["coefficients"][coef] = round(
             max(state["solavie"]["coefficients"][coef] - 0.05, 0.3), 2
         )
+
+    # 亲密阈值检测
+    if old_bond is not None:
+        check_bond_threshold(state, old_bond)
 
     # 情报等级
     new_intel = state["quests"]["intel_points"]
@@ -377,6 +383,64 @@ def settle_quest(state, rating):
         "intel": intel,
         "intel_unlock": intel_unlock,
     }
+
+
+# ═══════════════════════════════════════════
+#  亲密系统 — BOND 阈值检测
+# ═══════════════════════════════════════════
+def check_bond_threshold(state, old_bond):
+    """
+    检测 BOND 系数是否跨越了整数阈值。
+    必须在 BOND 已经更新后调用。
+    返回 True 表示触发了亲密事件。
+    """
+    new_bond = state["solavie"]["coefficients"]["BOND"]
+    old_floor = int(old_bond)
+    new_floor = int(new_bond)
+    crossings = new_floor - old_floor
+
+    if crossings <= 0:
+        return False
+
+    # 懒初始化亲密字段（兼容旧存档）
+    if "intimacy" not in state:
+        state["intimacy"] = {
+            "level": 0,
+            "events": [],
+            "stats": {
+                "physical_yes": 0,
+                "physical_no": 0,
+                "disclosed_yes": 0,
+                "disclosed_no": 0,
+            },
+            "pending_event": False,
+        }
+
+    intim = state["intimacy"]
+    intim["level"] += crossings
+    intim["pending_event"] = True
+
+    # 每个跨越记录一个事件
+    for i in range(crossings):
+        event_level = intim["level"] - crossings + i + 1
+        intim["events"].append({
+            "level": event_level,
+            "bond": new_bond,
+            "turn": state["narrative"]["turn"],
+            "physical": None,
+            "disclosed": None,
+            "direction": None,
+            "time": datetime.now().isoformat(),
+        })
+
+    print(f"\n{'='*50}")
+    print(f"💕 亲密事件触发！")
+    print(f"   💕 BOND 跨越整数阈值：{old_floor} → {new_floor}")
+    print(f"   💕 亲密等级升至：Lv.{intim['level']}")
+    print(f"   💕 使用 intimacy-event --physical yes|no --disclosed yes|no 记录 Master 的选择")
+    print(f"{'='*50}\n")
+
+    return True
 
 
 def cmd_status(args):
@@ -442,6 +506,16 @@ def cmd_scene(args):
         for ev in recent[-3:]:
             lines.append(f"  · {ev}")
 
+    # 亲密状态
+    intim = state.get("intimacy", {})
+    if intim and intim.get("level", 0) > 0:
+        _, dir_label = _derive_direction(intim)
+        lines.append(f"亲密：Lv.{intim['level']} 倾向「{dir_label}」")
+        if intim.get("pending_event"):
+            lines.append("⚠️ 亲密事件待响应！")
+    elif intim and intim.get("pending_event"):
+        lines.append("亲密：Lv.0 ⚠️ 事件待响应！")
+
     lines.append(f"回合数：{narr['turn']}")
 
     print("\n".join(lines))
@@ -461,12 +535,33 @@ def cmd_missions(args):
 
 def cmd_accept(args):
     state = load_state()
+
+    # 初始化队列字段（兼容旧存档）
+    if "task_queue" not in state["quests"]:
+        state["quests"]["task_queue"] = []
+
     done_ids = {h["id"] for h in state["quests"]["history"]}
     available = [t for t in TASK_POOL if t["id"] not in done_ids]
     task = next((t for t in available if t["id"] == args.task_id), None)
     if not task:
         print(f"❌ 任务 {args.task_id} 不存在或已完成")
         sys.exit(1)
+
+    # 检查队列中是否已有此任务
+    queue_ids = [t["id"] for t in state["quests"]["task_queue"]]
+    if task["id"] in queue_ids:
+        print(f"❌ 任务 {task['id']} 已在队列中，请勿重复接取")
+        sys.exit(1)
+
+    # 已存在 active 任务 → 推入队列（除非 --force）
+    if state["quests"]["active"] and not getattr(args, 'force', False):
+        state["quests"]["task_queue"].append(task)
+        save_state(state)
+        print(f"📋 已加入队列[{len(state['quests']['task_queue'])}]：{task['type']}「{task['title']}」")
+        print(f"   ⚠️ 当前仍有进行中任务：{state['quests']['active']['title']}")
+        print(f"   完成当前任务后使用 next 推进队列喵~")
+        return
+
     state["quests"]["active"] = task
     save_state(state)
     print(f"✅ 已接取：{task['type']}「{task['title']}」DC{task['dc']} 系数{task['coef']}")
@@ -484,6 +579,55 @@ def cmd_complete(args):
         print(f"\n📖 {settlement['intel_unlock']}")
 
 
+def cmd_queue(args):
+    """查看任务队列"""
+    state = load_state()
+    # 兼容旧存档
+    if "task_queue" not in state["quests"]:
+        state["quests"]["task_queue"] = []
+
+    queue = state["quests"].get("task_queue", [])
+    active = state["quests"].get("active")
+
+    if active:
+        print(f"🎯 进行中：{active['type']}「{active['title']}」DC{active['dc']} 系数{active['coef']} 💰{active['money']}银币")
+    else:
+        print("🎯 进行中：无")
+
+    if not queue:
+        print("📋 队列：空（可去 Il Pavone Bianco 找特里娜接任务）")
+        return
+
+    print(f"📋 队列（{len(queue)}个待处理）：")
+    for i, t in enumerate(queue, 1):
+        print(f"  [{i}] {t['id']} {t['type']}「{t['title']}」DC{t['dc']} 💰{t['money']}银币")
+
+
+def cmd_next(args):
+    """推进队列：完成当前任务后激活下一个"""
+    state = load_state()
+    # 兼容旧存档
+    if "task_queue" not in state["quests"]:
+        state["quests"]["task_queue"] = []
+
+    if state["quests"].get("active"):
+        print(f"❌ 当前有进行中任务：{state['quests']['active']['title']}")
+        print(f"   请先用 complete 结算当前任务，再推进队列")
+        sys.exit(1)
+
+    queue = state["quests"]["task_queue"]
+    if not queue:
+        print("📋 队列为空，请去 Il Pavone Bianco 找特里娜接新任务喵~")
+        return
+
+    task = queue.pop(0)
+    state["quests"]["task_queue"] = queue
+    state["quests"]["active"] = task
+    save_state(state)
+    print(f"⏩ 队列推进：{task['type']}「{task['title']}」DC{task['dc']} 系数{task['coef']}")
+    print(f"   📋 队列剩余 {len(queue)} 个任务")
+
+
 def cmd_grow(args):
     state = load_state()
     coef = args.coef.upper()
@@ -493,6 +637,11 @@ def cmd_grow(args):
     old = state["solavie"]["coefficients"][coef]
     new = round(min(old + args.amount, SOLAVIE_DEFAULT[coef]["max"]), 2)
     state["solavie"]["coefficients"][coef] = new
+
+    # 亲密阈值检测
+    if coef == "BOND" and new > old:
+        check_bond_threshold(state, old)
+
     save_state(state)
     print(f"📈 {SOLAVIE_DEFAULT[coef]['emoji']} {SOLAVIE_DEFAULT[coef]['name']}({coef})：{old} → {new}（+{round(new-old,2)}）")
 
@@ -501,7 +650,10 @@ def cmd_bond(args):
     state = load_state()
     state["solavie"]["loyalty"] = min(100, state["solavie"]["loyalty"] + args.amount)
     old_b = state["solavie"]["coefficients"]["BOND"]
-    state["solavie"]["coefficients"]["BOND"] = round(min(old_b + 0.05, 1.5), 2)
+    state["solavie"]["coefficients"]["BOND"] = round(
+        min(old_b + 0.05, SOLAVIE_DEFAULT["BOND"]["max"]), 2
+    )
+    check_bond_threshold(state, old_b)
     save_state(state)
     print(f"❤️ 信赖：{old_b} → {state['solavie']['coefficients']['BOND']} | 忠诚度+{args.amount} → {state['solavie']['loyalty']}")
 
@@ -551,11 +703,16 @@ def cmd_gift(args):
         del state["character"]["inventory"][item["name"]]
     # 效果
     if "BOND" in item["effect"]:
-        old = state["solavie"]["coefficients"]["BOND"]
-        state["solavie"]["coefficients"]["BOND"] = round(min(old + 0.05, 1.5), 2)
+        old_b = state["solavie"]["coefficients"]["BOND"]
+        state["solavie"]["coefficients"]["BOND"] = round(
+            min(old_b + 0.05, SOLAVIE_DEFAULT["BOND"]["max"]), 2
+        )
+        check_bond_threshold(state, old_b)
     if "NURSE" in item["effect"]:
-        old = state["solavie"]["coefficients"]["NURSE"]
-        state["solavie"]["coefficients"]["NURSE"] = round(min(old + 0.03, 1.5), 2)
+        old_n = state["solavie"]["coefficients"]["NURSE"]
+        state["solavie"]["coefficients"]["NURSE"] = round(
+            min(old_n + 0.03, SOLAVIE_DEFAULT["NURSE"]["max"]), 2
+        )
     state["solavie"]["loyalty"] = min(100, state["solavie"]["loyalty"] + 2)
     state["solavie"]["mood"] = "开心"
     state["solavie"]["mood_mod"] = 0.1
@@ -577,6 +734,150 @@ def cmd_intel(args):
         print(f"   下一级需 {nxt} 点（还需 {nxt-points}）")
     else:
         print(f"   已达最高等级")
+
+
+def _derive_direction(intim):
+    """从二维计数推导当前关系方向"""
+    stats = intim.get("stats", {})
+    py = stats.get("physical_yes", 0)
+    pn = stats.get("physical_no", 0)
+    dy = stats.get("disclosed_yes", 0)
+    dn = stats.get("disclosed_no", 0)
+
+    # 单维度倾向（平局取 no）
+    physical_side = "intimate" if py > pn else "reserved"
+    disclosure_side = "open" if dy > dn else "private"
+
+    if physical_side == "reserved" and disclosure_side == "private":
+        return "father_daughter", "父女（守护不越界）"
+    elif physical_side == "intimate" and disclosure_side == "open":
+        return "lovers", "伴侣（身心接近）"
+    elif physical_side == "reserved" and disclosure_side == "open":
+        return "siblings", "兄妹（分享不逾矩）"
+    else:
+        return "transitional", "过渡态（身体近但心远）"
+
+
+def cmd_intimacy(args):
+    """查看亲密状态"""
+    state = load_state()
+
+    if "intimacy" not in state:
+        state["intimacy"] = {
+            "level": 0,
+            "events": [],
+            "stats": {
+                "physical_yes": 0, "physical_no": 0,
+                "disclosed_yes": 0, "disclosed_no": 0,
+            },
+            "pending_event": False,
+        }
+        save_state(state)
+
+    intim = state["intimacy"]
+    stats = intim.get("stats", {})
+    dir_key, dir_label = _derive_direction(intim)
+
+    print(f"💕 亲密等级：Lv.{intim['level']}")
+    print(f"   方向倾向：{dir_label}")
+    print(f"   肉体亲密：✅ {stats.get('physical_yes', 0)} / ❌ {stats.get('physical_no', 0)}")
+    print(f"   过去分享：✅ {stats.get('disclosed_yes', 0)} / ❌ {stats.get('disclosed_no', 0)}")
+
+    events = intim.get("events", [])
+    if events:
+        print(f"   事件历史：")
+        dir_names = {
+            "father_daughter": "父女", "lovers": "伴侣",
+            "siblings": "兄妹", "transitional": "过渡态", None: "待定",
+        }
+        for ev in events[-5:]:
+            phy = "✅" if ev.get("physical") else ("❌" if ev.get("physical") is False else "?")
+            dis = "✅" if ev.get("disclosed") else ("❌" if ev.get("disclosed") is False else "?")
+            dir_name = dir_names.get(ev.get("direction"), "?")
+            print(f"      [Lv.{ev['level']}] 回合{ev.get('turn','?')} 肉体{phy} 分享{dis} → {dir_name}")
+    else:
+        print(f"   事件历史：无")
+
+    if intim.get("pending_event"):
+        print(f"\n⚠️ 有待响应的亲密事件！运行 intimacy-event --physical yes|no --disclosed yes|no")
+
+
+def cmd_intimacy_event(args):
+    """记录一次亲密事件的二维选择"""
+    state = load_state()
+
+    if "intimacy" not in state:
+        print("❌ 尚未触发任何亲密事件。BOND 跨越整数阈值时自动触发。")
+        sys.exit(1)
+
+    intim = state["intimacy"]
+
+    if not intim.get("pending_event"):
+        print("❌ 当前没有待响应的亲密事件。")
+        print(f"   当前亲密等级：Lv.{intim.get('level', 0)}")
+        sys.exit(1)
+
+    # 解析 --physical 和 --disclosed
+    physical = None
+    disclosed = None
+    if hasattr(args, 'physical'):
+        phys_raw = args.physical.lower()
+        if phys_raw in ("yes", "true", "y", "1"):
+            physical = True
+        elif phys_raw in ("no", "false", "n", "0"):
+            physical = False
+        else:
+            print(f"❌ --physical 必须是 yes 或 no，收到：{args.physical}")
+            sys.exit(1)
+
+    if hasattr(args, 'disclosed'):
+        disc_raw = args.disclosed.lower()
+        if disc_raw in ("yes", "true", "y", "1"):
+            disclosed = True
+        elif disc_raw in ("no", "false", "n", "0"):
+            disclosed = False
+        else:
+            print(f"❌ --disclosed 必须是 yes 或 no，收到：{args.disclosed}")
+            sys.exit(1)
+
+    if physical is None or disclosed is None:
+        print("❌ 必须同时指定 --physical 和 --disclosed")
+        sys.exit(1)
+
+    # 更新统计
+    stats = intim.setdefault("stats", {
+        "physical_yes": 0, "physical_no": 0,
+        "disclosed_yes": 0, "disclosed_no": 0,
+    })
+    stats["physical_yes"] = stats.get("physical_yes", 0) + (1 if physical else 0)
+    stats["physical_no"] = stats.get("physical_no", 0) + (0 if physical else 1)
+    stats["disclosed_yes"] = stats.get("disclosed_yes", 0) + (1 if disclosed else 0)
+    stats["disclosed_no"] = stats.get("disclosed_no", 0) + (0 if disclosed else 1)
+
+    # 推导方向并回填待定事件
+    _, dir_label = _derive_direction(intim)
+    resolved = 0
+    for event in reversed(intim.get("events", [])):
+        if event.get("direction") is None and event.get("physical") is None:
+            event["physical"] = physical
+            event["disclosed"] = disclosed
+            # 用当前方向回填
+            dir_key, _ = _derive_direction(intim)
+            event["direction"] = dir_key
+            resolved += 1
+        elif event.get("direction") is not None:
+            break
+
+    intim["pending_event"] = False
+    save_state(state)
+
+    print(f"💕 亲密事件已记录！")
+    print(f"   肉体亲密：{'✅ 是' if physical else '❌ 否'}  |  过去分享：{'✅ 是' if disclosed else '❌ 否'}")
+    if resolved > 1:
+        print(f"   （同时结算了 {resolved} 个待定事件）")
+    print(f"   当前方向：{dir_label}")
+    print(f"   累计计数 — 肉体 yes={stats['physical_yes']}/no={stats['physical_no']}  "
+          f"分享 yes={stats['disclosed_yes']}/no={stats['disclosed_no']}")
 
 
 def cmd_save(args):
@@ -703,9 +1004,13 @@ def main():
 
     p_accept = sub.add_parser("accept", help="接取任务")
     p_accept.add_argument("task_id", help="任务ID，如 q003")
+    p_accept.add_argument("--force", action="store_true", help="强制覆盖当前任务（危险，仅GM排错用）")
 
     p_complete = sub.add_parser("complete", help="结算任务")
     p_complete.add_argument("rating", choices=["fail","partial","success","great","legend"])
+
+    sub.add_parser("queue", help="查看任务队列")
+    sub.add_parser("next", help="推进队列：完成当前任务后激活下一个")
 
     p_grow = sub.add_parser("grow", help="索拉维尔系数成长")
     p_grow.add_argument("coef", help="系数缩写")
@@ -723,6 +1028,15 @@ def main():
     p_gift.add_argument("item_id", help="礼物ID")
 
     sub.add_parser("intel", help="情报等级")
+
+    sub.add_parser("intimacy", help="查看亲密状态")
+
+    p_intimacy_event = sub.add_parser("intimacy-event", help="记录亲密事件方向")
+    p_intimacy_event.add_argument("--physical", required=True, choices=["yes", "no"],
+                                   help="是否发生肉体亲密：yes / no")
+    p_intimacy_event.add_argument("--disclosed", required=True, choices=["yes", "no"],
+                                   help="是否分享穿越前经历：yes / no")
+
     sub.add_parser("save", help="存档")
     p_load = sub.add_parser("load", help="读档")
     p_load.add_argument("file", help="存档文件名")
@@ -742,8 +1056,11 @@ def main():
         "scene": cmd_scene, "missions": cmd_missions, "accept": cmd_accept,
         "complete": cmd_complete, "grow": cmd_grow, "bond": cmd_bond,
         "shop": cmd_shop, "buy": cmd_buy, "gift": cmd_gift,
-        "intel": cmd_intel, "save": cmd_save, "load": cmd_load,
+        "intel": cmd_intel, "intimacy": cmd_intimacy,
+        "intimacy-event": cmd_intimacy_event,
+        "save": cmd_save, "load": cmd_load,
         "new": cmd_new, "log": cmd_log, "luck": cmd_luck,
+        "queue": cmd_queue, "next": cmd_next,
     }
     cmds[args.command](args)
 
