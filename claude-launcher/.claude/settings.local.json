@@ -42,7 +42,57 @@
       "Bash(chmod +x /Users/clstmleng/Projects/story/story.py)",
       "Bash(python3 -m py_compile /Users/clstmleng/Projects/story/story.py)",
       "Bash(python3 *)",
-      "Bash(echo \"EXIT: $?\")"
+      "Bash(echo \"EXIT: $?\")",
+      "Bash(awk '{print \"第六章实际字符数（含格式）:\", $1}')",
+      "Bash(awk '{print \"其中纯中文字数:\", $1}')",
+      "Bash(tmux has-session *)",
+      "Bash(tmux list-windows *)"
+    ]
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"hooks/state-signal.sh\" thinking",
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"hooks/state-signal.sh\" working",
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"hooks/state-signal.sh\" idle",
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"hooks/state-signal.sh\" idle",
+            "timeout": 2
+          }
+        ]
+      }
     ]
   }
 }
