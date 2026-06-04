@@ -36,6 +36,9 @@ python story/ttrpg/ttrpg.py check <属性> <DC> <系数>
 # 掷骰子
 python story/ttrpg/ttrpg.py roll d20
 
+# 纯运气骰（d20=1大失败后的命运裁定，无修正无系数）
+python story/ttrpg/ttrpg.py luck
+
 # 任务
 python story/ttrpg/ttrpg.py missions          # 浏览可接任务
 python story/ttrpg/ttrpg.py accept <任务ID>    # 接任务
@@ -102,7 +105,18 @@ python story/ttrpg/ttrpg.py intel             # 情报等级
 | 23-35 | great | 大成功，额外奖励 |
 | ≥36 | legend | 传奇，解锁关键节点 |
 
-### 任务结算
+### 大失败补救机制（luck 命令）
+
+当 `check` 检定投出 **d20=1（大失败）** 时，脚本不会自动结算任务。而是将任务状态设为 `pending_critfail`，等待 GM 判断：
+
+1. 如果剧情上 Master 的备用方案奏效了 → 运行 `python story/ttrpg/ttrpg.py luck`
+2. luck 是**纯运气骰**：d20 无任何修正、无系数，纯粹的命运之手
+3. 运气结果：
+   - d20 1-5：命运无情 → 维持失败
+   - d20 6-12：侥幸逃脱 → 部分报酬 (partial)
+   - d20 13-18：因祸得福 → 全额报酬但技能不成长 (success)
+   - d20 19-20：天命所归 → 额外惊喜 (great)
+4. 如果剧情上确实彻底失败了 → 可直接 `/complete fail` 确认失败
 
 检定完成后，如果是任务相关检定，脚本会自动结算。你需要：
 1. 读取结算结果（银币、情报点、系数成长）
