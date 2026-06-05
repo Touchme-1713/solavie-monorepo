@@ -880,6 +880,147 @@ def cmd_intimacy_event(args):
           f"分享 yes={stats['disclosed_yes']}/no={stats['disclosed_no']}")
 
 
+# ═══════════════════════════════════════════
+#  辅助系统命令：训练 / DC暗示 / 系统参考
+# ═══════════════════════════════════════════
+
+TRAINING_SCENARIOS = [
+    {"scene": "🏥 诊所接诊", "main": "TALK", "sub": ["PERCP", "NURSE"], "example": "前台接待、分诊、问病史"},
+    {"scene": "🎯 射击训练", "main": "SHOOT", "sub": ["PERCP"], "example": "郊外打靶、移动目标练习"},
+    {"scene": "🥷 潜行练习", "main": "STLTH", "sub": ["PERCP"], "example": "夜间追踪、无声移动"},
+    {"scene": "🌿 药草研学", "main": "NURSE", "sub": ["BOND"], "example": "研读图鉴、天井种药、配药"},
+    {"scene": "💕 陪伴时光", "main": "BOND", "sub": ["TALK"], "example": "逛街、送礼物、一起做饭"},
+    {"scene": "🗣️ 社交实战", "main": "TALK", "sub": ["BOND"], "example": "集市采买、讨价还价、跟NPC聊天"},
+]
+
+# 训练成长量表：{评级: (总量下限, 总量上限, 主系数占比)}
+TRAINING_GROWTH = {
+    "critfail": (0.05, 0.08, 0.33),  # 大失败：平摊
+    "fail":     (0.08, 0.12, 0.60),
+    "partial":  (0.12, 0.18, 0.60),
+    "success":  (0.18, 0.25, 0.60),
+    "great":    (0.25, 0.35, 0.50),
+    "legend":   (0.35, 0.50, 0.50),
+}
+
+
+def cmd_train(args):
+    """训练系统：查看场景表或计算成长分配"""
+    if args.list_scenes:
+        print("📋 训练场景对照表：")
+        print(f"  {'场景':<16} {'主练':<8} {'副练':<16} {'范例'}")
+        for s in TRAINING_SCENARIOS:
+            subs = ", ".join(s["sub"])
+            print(f"  {s['scene']:<16} {s['main']:<8} {subs:<16} {s['example']}")
+        return
+
+    if args.coef:
+        coef = args.coef.upper()
+        if coef not in SOLAVIE_DEFAULT:
+            print(f"❌ 未知系数：{coef}")
+            sys.exit(1)
+
+        rating = args.rating or "success"
+        if rating == "critfail":
+            rating = "critfail"
+        if rating not in TRAINING_GROWTH:
+            print(f"❌ 未知评级：{rating}（可选：critfail/fail/partial/success/great/legend）")
+            sys.exit(1)
+
+        lo, hi, main_pct = TRAINING_GROWTH[rating]
+        mid = round((lo + hi) / 2, 2)
+        main_gain = round(mid * main_pct, 2)
+
+        # 查找匹配的训练场景
+        matched = [s for s in TRAINING_SCENARIOS if s["main"] == coef]
+        scene_info = matched[0] if matched else None
+
+        print(f"🎯 训练建议：{coef} 评级={rating}")
+        print(f"   成长总量：{lo}~{hi}（推荐 {mid}）")
+        print(f"   主系数 {coef}：+{main_gain}（{int(main_pct*100)}%）")
+        if scene_info:
+            subs = scene_info["sub"]
+            sub_gain = round((mid - main_gain) / len(subs), 2) if subs else 0
+            for sub in subs:
+                print(f"   副系数 {sub}：+{sub_gain}")
+            print(f"   场景：{scene_info['scene']} — {scene_info['example']}")
+        else:
+            print(f"   ⚠️ 无匹配训练场景，请自定义分配")
+
+        print(f"\n   执行：python ttrpg.py grow {coef} {main_gain}")
+        if scene_info and scene_info["sub"]:
+            for sub in scene_info["sub"]:
+                print(f"         python ttrpg.py grow {sub} {sub_gain}")
+        return
+
+    # 无参数默认显示场景表
+    print("📋 训练场景对照表：")
+    print(f"  {'场景':<16} {'主练':<8} {'副练':<16} {'范例'}")
+    for s in TRAINING_SCENARIOS:
+        subs = ", ".join(s["sub"])
+        print(f"  {s['scene']:<16} {s['main']:<8} {subs:<16} {s['example']}")
+    print("\n💡 用法：python ttrpg.py train <系数> <评级>  例：train TALK fail")
+
+
+def cmd_dc_hint(args):
+    """根据DC值输出特里娜式难度暗示"""
+    dc = args.dc
+    if dc <= 10:
+        hints = [
+            "这种小事，你随便走一趟就办了。",
+            "不费什么劲，就当散个步。",
+            "轻松活儿，你的人闭着眼睛都能干。",
+        ]
+    elif dc <= 14:
+        hints = [
+            "最近那边不太平，你最好带齐家伙。",
+            "有点棘手，但对你来说不算什么。",
+            "需要点真本事——不过你有。",
+        ]
+    else:
+        hints = [
+            "这事不简单，我本来想找更老练的人...",
+            "说实话风险不小，你考虑清楚。",
+            "我不随便给人这个活儿——你懂我的意思。",
+        ]
+    import random as _random
+    print(f"💬 特里娜难度暗示 (DC≤{dc}→{'轻松' if dc<=10 else '有挑战' if dc<=14 else '高风险'})：")
+    print(f"   「{_random.choice(hints)}」")
+
+
+def cmd_systems(args):
+    """输出系统参考摘要（锻炼/亲密/追踪）"""
+    print("=" * 50)
+    print("🎯 日常锻炼系统")
+    print("=" * 50)
+    print("训练场景：")
+    for s in TRAINING_SCENARIOS:
+        subs = ", ".join(s["sub"])
+        print(f"  {s['scene']}  主练{s['main']}  副练{subs}")
+    print("\n成长量表（train <系数> <评级> 查看具体数值）：")
+    for rating, (lo, hi, pct) in TRAINING_GROWTH.items():
+        label = {"critfail": "大失败", "fail": "失败", "partial": "勉强", "success": "成功", "great": "大成功", "legend": "传奇"}[rating]
+        print(f"  {label:<6} 总量{lo}~{hi}  主系数{int(pct*100)}%")
+
+    print("\n" + "=" * 50)
+    print("💕 亲密系统")
+    print("=" * 50)
+    print("触发：BOND系数跨越整数阈值时自动触发")
+    print("方向：二维模型 — 肉体亲密 × 过去分享")
+    print("矩阵：")
+    print("                 disclosed_yes多   disclosed_no多")
+    print("  physical_yes多 → 伴侣              过渡态")
+    print("  physical_no多  → 兄妹              父女")
+    print("命令：intimacy（查看） / intimacy-event（记录）")
+
+    print("\n" + "=" * 50)
+    print("🗺️ 剧情追踪")
+    print("=" * 50)
+    print("文件：story/ttrpg/plot-tracker.md")
+    print("自检：矛盾检查 / 边界检查 / 伏笔检查")
+    print("未闭合伏笔 ≥ 3 时优先收旧坑再开新坑")
+
+
 def cmd_save(args):
     state = load_state()
     sid = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -1029,6 +1170,17 @@ def main():
 
     sub.add_parser("intel", help="情报等级")
 
+    # 辅助系统命令
+    p_train = sub.add_parser("train", help="训练系统：查看场景表或计算成长")
+    p_train.add_argument("coef", nargs="?", default=None, help="系数缩写（可选）")
+    p_train.add_argument("rating", nargs="?", default=None, help="评级（可选）")
+    p_train.add_argument("--list", dest="list_scenes", action="store_true", help="列出所有训练场景")
+
+    p_dc_hint = sub.add_parser("dc-hint", help="特里娜式难度暗示")
+    p_dc_hint.add_argument("dc", type=int, help="DC数值")
+
+    sub.add_parser("systems", help="系统参考摘要（锻炼/亲密/追踪）")
+
     sub.add_parser("intimacy", help="查看亲密状态")
 
     p_intimacy_event = sub.add_parser("intimacy-event", help="记录亲密事件方向")
@@ -1056,7 +1208,9 @@ def main():
         "scene": cmd_scene, "missions": cmd_missions, "accept": cmd_accept,
         "complete": cmd_complete, "grow": cmd_grow, "bond": cmd_bond,
         "shop": cmd_shop, "buy": cmd_buy, "gift": cmd_gift,
-        "intel": cmd_intel, "intimacy": cmd_intimacy,
+        "intel": cmd_intel, "train": cmd_train, "dc-hint": cmd_dc_hint,
+        "systems": cmd_systems,
+        "intimacy": cmd_intimacy,
         "intimacy-event": cmd_intimacy_event,
         "save": cmd_save, "load": cmd_load,
         "new": cmd_new, "log": cmd_log, "luck": cmd_luck,
