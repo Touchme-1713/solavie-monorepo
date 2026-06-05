@@ -8,3 +8,6 @@
 - [Solavie V2.0 方向](solavie-v2.0-direction.md) — V2.0 核心技术方向：解决长对话中行为准则遵守问题
 - [V1.11 自检说明](v1.11-selfcheck.md) — Solavie 架构全景、子系统职责、数据流、运行状态（2026-06-02 自检）
 - [🔮 Photine 反射层架构](photine-architecture.md) — 通用反射系统：LoRA 热更新、插件体系、分布式演进。独立于 Solavie，薇儿是首个应用场景（2026-06-03 归档）
+- [📁 docs 文件夹约定](docs-folder.md) — 所有更改说明文档统一放到项目的 docs/ 目录下喵~
+- [🧠 薇儿反射层架构](solavie-reflex-architecture.md) — 本地反射层设计讨论：偏执系统论、具身认知、人格锚点、API投毒防御（2026-06-04 深夜讨论）
+- [👩 索拉维尔是人类](solavie-is-human.md) — 世界观基石：小索是纯人类，猫耳是发箍，喵是口癖，没有尾巴。绝不可写成非人生物（2026-06-05 Master纠正）
