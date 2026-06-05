@@ -2,6 +2,7 @@
 
 > 玩法系统详解。GM 按需查阅，不需要每次对话加载。
 > 操作手册见 `SKILL.md`，剧情追踪见 `story/ttrpg/plot-tracker.md`。
+> 数值配置见 `campaigns/<id>/config.json`，切换战役用 `--campaign` 参数。
 
 ---
 

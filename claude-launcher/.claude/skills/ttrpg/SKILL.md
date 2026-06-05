@@ -15,8 +15,9 @@ allowed-tools:
 
 | 文件 | 用途 |
 |------|------|
-| `story/ttrpg/ttrpg.py` | 提词器脚本（检定/任务/成长/亲密/训练/存档） |
-| `story/ttrpg/sessions/state.json` | 游戏状态（角色/系数/任务/情报/亲密） |
+| `story/ttrpg/ttrpg.py` | 引擎脚本（检定/任务/成长/亲密/训练/存档） |
+| `story/ttrpg/campaigns/<id>/config.json` | 战役配置（属性/系数/任务/商店/情报） |
+| `story/ttrpg/campaigns/<id>/state.json` | 游戏状态（自动加载） |
 | `story/ttrpg/rulebook.md` | 规则书 |
 | `story/ttrpg/plot-tracker.md` | 剧情追踪（线索/伏笔/信息隔离表） |
 | `story/破甲弹.md` | 叙事输出规范 |

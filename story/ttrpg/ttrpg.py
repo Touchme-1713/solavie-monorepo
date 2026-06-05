@@ -27,11 +27,61 @@ from pathlib import Path
 from datetime import datetime
 
 # ═══════════════════════════════════════════
-#  路径
+#  路径 & 战役配置
 # ═══════════════════════════════════════════
 SCRIPT_DIR = Path(__file__).parent
-SESSIONS_DIR = SCRIPT_DIR / "sessions"
-STATE_FILE = SESSIONS_DIR / "state.json"
+CAMPAIGNS_DIR = SCRIPT_DIR / "campaigns"
+
+# 默认战役，可通过 --campaign 参数或 CAMPAIGN 环境变量切换
+import os as _os
+_DEFAULT_CAMPAIGN = "flower-crown"
+
+
+def get_campaign_dir(campaign_id=None):
+    """获取战役目录"""
+    cid = campaign_id or _os.environ.get("TTRPG_CAMPAIGN", _DEFAULT_CAMPAIGN)
+    return CAMPAIGNS_DIR / cid
+
+
+def load_config(campaign_id=None):
+    """加载战役配置"""
+    campaign_dir = get_campaign_dir(campaign_id)
+    config_path = campaign_dir / "config.json"
+    if not config_path.exists():
+        print(f"❌ 战役配置不存在：{config_path}")
+        print(f"   可用战役：")
+        if CAMPAIGNS_DIR.exists():
+            for d in sorted(CAMPAIGNS_DIR.iterdir()):
+                if d.is_dir() and (d / "config.json").exists():
+                    print(f"     - {d.name}")
+        sys.exit(1)
+    with open(config_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def get_state_path(campaign_id=None):
+    """获取当前战役的 state.json 路径"""
+    campaign_dir = get_campaign_dir(campaign_id)
+    sessions_dir = campaign_dir / "sessions"
+    return campaign_dir, sessions_dir, sessions_dir / "state.json"
+
+
+# 启动时加载配置
+_CFG = None
+
+
+def cfg():
+    """懒加载战役配置"""
+    global _CFG
+    if _CFG is None:
+        _CFG = load_config()
+    return _CFG
+
+
+def cfg_reset():
+    """重置配置缓存（切换战役时使用）"""
+    global _CFG
+    _CFG = None
 
 # ═══════════════════════════════════════════
 #  骰子引擎
@@ -72,97 +122,31 @@ class Dice:
 
 
 # ═══════════════════════════════════════════
-#  塔其米属性（常量）
+#  配置访问快捷方式
 # ═══════════════════════════════════════════
-TAQIMI = {
-    "STR": {"name": "力量", "emoji": "💪", "value": 10, "mod": 0},
-    "DEX": {"name": "敏捷", "emoji": "🎯", "value": 13, "mod": 1},
-    "CON": {"name": "体质", "emoji": "❤️", "value": 12, "mod": 1},
-    "INT": {"name": "智力", "emoji": "🧠", "value": 17, "mod": 3},
-    "WIS": {"name": "感知", "emoji": "👁️", "value": 16, "mod": 3},
-    "CHA": {"name": "魅力", "emoji": "💬", "value": 14, "mod": 2},
-}
-
-COEF_ATTR_MAP = {
-    "SHOOT": "DEX", "STLTH": "DEX",
-    "PERCP": "WIS", "NURSE": "INT",
-    "TALK": "CHA", "BOND": "CHA",
-}
-
-# ═══════════════════════════════════════════
-#  索拉维尔系数默认值
-# ═══════════════════════════════════════════
-SOLAVIE_DEFAULT = {
-    "SHOOT": {"name": "射击", "emoji": "🔫", "value": 1.2, "max": 2.0},
-    "STLTH": {"name": "潜行", "emoji": "🥷", "value": 1.1, "max": 1.8},
-    "PERCP": {"name": "察觉", "emoji": "👁️", "value": 1.0, "max": 1.6},
-    "NURSE": {"name": "护理", "emoji": "💊", "value": 0.8, "max": 1.5},
-    "TALK":  {"name": "交涉", "emoji": "💬", "value": 0.5, "max": 1.2},
-    "BOND":  {"name": "信赖", "emoji": "❤️", "value": 0.7, "max": 1.5},
-}
-
-# ═══════════════════════════════════════════
-#  任务池
-# ═══════════════════════════════════════════
-TASK_POOL = [
-    {"id":"q001","title":"老船长的烂牙","type":"🏥医疗","desc":"退休老船长牙痛多日，半边脸都肿了，需要拔牙和清创。","dc":10,"coef":"NURSE","money":8,"intel":1,"growth":0.05},
-    {"id":"q002","title":"码头仓库的贼","type":"🔍侦查","desc":"码头仓库频繁失窃，管事怀疑是内鬼。需要夜间蹲守抓现行。","dc":13,"coef":"STLTH","money":15,"intel":2,"growth":0.05},
-    {"id":"q003","title":"发烧的婴儿","type":"🏥医疗","desc":"贫民区一个三个月大的婴儿高烧不退，母亲已经守了两天两夜。","dc":12,"coef":"NURSE","money":3,"intel":1,"growth":0.05},
-    {"id":"q004","title":"可疑的外地布商","type":"🔍侦查","desc":"一个外地布商在维迪港住了三周，特里娜怀疑他是大公的探子。需要潜入他的住处找到证据。","dc":15,"coef":"STLTH","money":25,"intel":3,"growth":0.08},
-    {"id":"q005","title":"护送药材车队","type":"⚔️战斗","desc":"一批珍贵药材需要从码头护送到城内药铺。最近郊外有野狗群出没。","dc":11,"coef":"SHOOT","money":12,"intel":2,"growth":0.05},
-    {"id":"q006","title":"酒馆斗殴调解","type":"🗣️交涉","desc":"码头酒馆里两伙工人因为工钱纠纷打了起来，需要有人出面调解。","dc":9,"coef":"TALK","money":6,"intel":1,"growth":0.04},
-    {"id":"q007","title":"教索拉维尔认药草","type":"💕陪伴","desc":"索拉维尔想学认草药。带她去郊外采集并教她分辨药草。","dc":7,"coef":"BOND","money":0,"intel":1,"growth":0.10},
-    {"id":"q008","title":"猎杀野狗头领","type":"⚔️战斗","desc":"郊外野狗群越来越猖獗。猎杀头领可以驱散狗群，皮毛还能卖钱。","dc":14,"coef":"SHOOT","money":20,"intel":2,"growth":0.08},
-    {"id":"q009","title":"摸清商会代表底细","type":"🗣️交涉","desc":"特里娜想知道新来的商会代表是什么来头。去酒馆和他喝一杯，套他的话。","dc":12,"coef":"TALK","money":18,"intel":3,"growth":0.05},
-    {"id":"q010","title":"给索拉维尔挑头饰","type":"💕陪伴","desc":"索拉维尔的头发越来越长了。带她去特里娜店里挑头饰。","dc":6,"coef":"BOND","money":0,"intel":1,"growth":0.10},
-    {"id":"q011","title":"北码头走私仓库","type":"🔍侦查","desc":"有传闻说北码头第五号仓库里藏了一批走私的火药。特里娜想确认真假。","dc":16,"coef":"STLTH","money":30,"intel":4,"growth":0.08},
-    {"id":"q012","title":"难产急救","type":"🏥医疗","desc":"码头工人的妻子难产。需要立即手术——但条件前所未有的恶劣。","dc":16,"coef":"NURSE","money":5,"intel":2,"growth":0.08},
-]
-
-SHOP_ITEMS = [
-    {"id":"s1","name":"外伤药膏（3次）","price":5,"type":"equip","effect":"恢复1d4 HP"},
-    {"id":"s2","name":"柳树皮退热药（3次）","price":3,"type":"equip","effect":"治疗发热/感染"},
-    {"id":"s3","name":"乙醚麻醉剂","price":15,"type":"equip","effect":"重大手术DC-2"},
-    {"id":"s4","name":"皮甲背心","price":20,"type":"equip","effect":"AC+2"},
-    {"id":"s5","name":"黑火药+弹丸（10发）","price":5,"type":"equip","effect":"弹药补给"},
-    {"id":"s6","name":"潜行斗篷","price":15,"type":"solavie","effect":"STLTH+0.1"},
-    {"id":"s7","name":"急救包","price":8,"type":"solavie","effect":"NURSE+0.05"},
-    {"id":"g1","name":"蕾丝发带","price":3,"type":"gift","effect":"心情小幅提升"},
-    {"id":"g2","name":"香草皂","price":5,"type":"gift","effect":"心情中等提升"},
-    {"id":"g3","name":"新围裙","price":8,"type":"gift","effect":"心情大幅提升"},
-    {"id":"g4","name":"银质小镜子","price":12,"type":"gift","effect":"BOND+0.05"},
-    {"id":"g5","name":"草药图鉴（带插图）","price":15,"type":"gift","effect":"BOND+0.05,NURSE+0.03"},
-]
-
-INTEL_TIERS = [
-    (0,  "Lv.0 一无所知", "只知道她来自奴隶市场，银发紫瞳，从不摘下铃铛项圈"),
-    (10, "Lv.1 母亲的影子", "她母亲曾是北方某贵族的宠妾，被赶出庄园后流落街头"),
-    (25, "Lv.2 贵族之名", "那位贵族——塞维鲁伯爵，布兰卡德大公的远亲"),
-    (45, "Lv.3 窑子里的童年", "她在窑子里长大，母亲死于肺病，被转卖多次"),
-    (70, "Lv.4 异常体质", "她的异常恢复力与枪械天赋——可能不是纯血人类"),
-    (100,"Lv.5 血脉真相", "她是塞维鲁伯爵的私生女。伯爵在找她——不是认亲，是灭口"),
-]
+# 所有故事相关数据从 config.json 加载，不再硬编码
+# 使用 cfg()["character"]["attributes"] 等路径访问
 
 
 # ═══════════════════════════════════════════
 #  状态管理
 # ═══════════════════════════════════════════
 def default_state():
+    c = cfg()
+    ch = c["character"]
+    comp = c["companion"]
     return {
         "character": {
-            "hp": 12, "max_hp": 12, "ac": 11,
-            "money": 25,
-            "inventory": {"手术器械套装": 1, "外伤药膏": 3, "柳树皮退热药": 3},
-            "relationships": {
-                "特里娜": {"trust": 45, "note": "Il Pavone Bianco 女掌柜"},
-                "阿根": {"trust": 60, "note": "码头管事"},
-            },
+            "hp": ch["hp"], "max_hp": ch["max_hp"], "ac": ch["ac"],
+            "money": ch["money"],
+            "inventory": dict(ch["default_inventory"]),
+            "relationships": {k: dict(v) for k, v in ch["default_relationships"].items()},
         },
         "solavie": {
-            "coefficients": {k: v["value"] for k, v in SOLAVIE_DEFAULT.items()},
-            "loyalty": 75,
-            "mood": "平常",
-            "mood_mod": 0.0,
+            "coefficients": {k: v["value"] for k, v in c["coefficients"].items()},
+            "loyalty": comp["loyalty"],
+            "mood": comp["mood"],
+            "mood_mod": comp["mood_mod"],
         },
         "quests": {
             "active": None,
@@ -174,23 +158,25 @@ def default_state():
         "narrative": {
             "recent_events": [],
             "full_log": [],
-            "turn": 0,
+            "turn": c["scene"]["starting_turn"],
         },
     }
 
 
-def load_state():
-    SESSIONS_DIR.mkdir(exist_ok=True)
-    if STATE_FILE.exists():
-        with open(STATE_FILE, "r", encoding="utf-8") as f:
+def load_state(campaign_id=None):
+    campaign_dir, sessions_dir, state_file = get_state_path(campaign_id)
+    sessions_dir.mkdir(parents=True, exist_ok=True)
+    if state_file.exists():
+        with open(state_file, "r", encoding="utf-8") as f:
             return json.load(f)
     return default_state()
 
 
-def save_state(state):
-    SESSIONS_DIR.mkdir(exist_ok=True)
+def save_state(state, campaign_id=None):
+    campaign_dir, sessions_dir, state_file = get_state_path(campaign_id)
+    sessions_dir.mkdir(parents=True, exist_ok=True)
     state["_updated"] = datetime.now().isoformat()
-    with open(STATE_FILE, "w", encoding="utf-8") as f:
+    with open(state_file, "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False, indent=2)
 
 
@@ -216,7 +202,7 @@ def cmd_roll(args):
 def cmd_check(args):
     state = load_state()
     attr = args.attr.upper()
-    if attr not in TAQIMI:
+    if attr not in cfg()["character"]["attributes"]:
         print(json.dumps({"error": f"未知属性：{attr}"}, ensure_ascii=False))
         sys.exit(1)
 
@@ -230,7 +216,7 @@ def cmd_check(args):
             print(json.dumps({"error": "非solo模式必须指定系数（或加 --solo 使用独行模式）"}, ensure_ascii=False))
             sys.exit(1)
         coef = args.coef.upper()
-        if coef not in COEF_ATTR_MAP:
+        if coef not in cfg()["coefficients"]:
             print(json.dumps({"error": f"未知系数：{coef}"}, ensure_ascii=False))
             sys.exit(1)
         s_val = state["solavie"]["coefficients"][coef] + state["solavie"]["mood_mod"]
@@ -240,7 +226,7 @@ def cmd_check(args):
         coef = args.coef.upper() if args.coef else "NONE"
 
     d20 = Dice.d20()
-    mod = TAQIMI[attr]["mod"]
+    mod = cfg()["character"]["attributes"][attr]["mod"]
     base = d20 + mod
 
     if solo:
@@ -269,7 +255,7 @@ def cmd_check(args):
     result = {
         "d20": d20,
         "attr": attr,
-        "attr_name": TAQIMI[attr]["name"],
+        "attr_name": cfg()["character"]["attributes"][attr]["name"],
         "mod": mod,
         "base": base,
         "final": final,
@@ -281,7 +267,7 @@ def cmd_check(args):
 
     if not solo:
         result["coef"] = coef
-        result["coef_name"] = SOLAVIE_DEFAULT[coef]["name"]
+        result["coef_name"] = cfg()["coefficients"][coef]["name"]
         result["coef_value"] = s_val
 
     # 任务结算：仅非solo模式下，且系数匹配active quest时才触发
@@ -313,7 +299,7 @@ def cmd_check(args):
         print(f"\n📤 任务结算：{settlement['task_title']}")
         print(f"   💰 +{settlement['money']}银币  💡 +{settlement['intel']}情报点  📈 {coef} +{settlement['growth']:.2f}")
         lvl_name = state["quests"]["intel_level"]
-        for t, n, _ in INTEL_TIERS:
+        for t, n, _ in cfg()["intel"]["tiers"]:
             if t == state["quests"]["intel_points"]:
                 pass
         if settlement.get("intel_unlock"):
@@ -351,7 +337,7 @@ def settle_quest(state, rating):
     if growth > 0:
         old = state["solavie"]["coefficients"][coef]
         state["solavie"]["coefficients"][coef] = round(
-            min(old + growth, SOLAVIE_DEFAULT[coef]["max"]), 2
+            min(old + growth, cfg()["coefficients"][coef]["max"]), 2
         )
     elif growth < 0 and coef != "BOND":
         state["solavie"]["coefficients"][coef] = round(
@@ -366,12 +352,12 @@ def settle_quest(state, rating):
     new_intel = state["quests"]["intel_points"]
     new_level = 0
     intel_unlock = None
-    for threshold, name, desc in INTEL_TIERS:
-        if new_intel >= threshold:
-            new_level = INTEL_TIERS.index((threshold, name, desc))
+    for i, tier in enumerate(cfg()["intel"]["tiers"]):
+        if new_intel >= tier["points"]:
+            new_level = i
     if new_level > state["quests"]["intel_level"]:
-        _, lname, ldesc = INTEL_TIERS[new_level]
-        intel_unlock = f"情报等级提升！{lname}：{ldesc}"
+        t = cfg()["intel"]["tiers"][new_level]
+        intel_unlock = f"情报等级提升！{t['name']}：{t['desc']}"
     state["quests"]["intel_level"] = new_level
 
     task_title = active["title"]
@@ -452,7 +438,7 @@ def cmd_status(args):
     status = {
         "character": {
             "hp": f"{c['hp']}/{c['max_hp']}", "ac": c["ac"], "money": c["money"],
-            "attributes": {k: f"{v['value']}({'+' if v['mod']>=0 else ''}{v['mod']})" for k, v in TAQIMI.items()},
+            "attributes": {k: f"{v['value']}({'+' if v['mod']>=0 else ''}{v['mod']})" for k, v in cfg()["character"]["attributes"].items()},
             "inventory": c["inventory"],
         },
         "solavie": {
@@ -479,14 +465,18 @@ def cmd_scene(args):
     narr = state["narrative"]
 
     lines = []
-    lines.append("【当前场景】维迪港·贫民区·塔其米医馆")
+    lines.append(f"【当前场景】{cfg()['scene']['location']}")
+    attr_parts = []
+    for k, v in cfg()["character"]["attributes"].items():
+        sign = "+" if v["mod"] >= 0 else ""
+        attr_parts.append(f"{k}{sign}{v['mod']}")
     lines.append(f"塔其米：HP{c['hp']}/{c['max_hp']} AC{c['ac']} 💰{c['money']}银币 "
-                  f"STR+0 DEX+1 CON+1 INT+3 WIS+3 CHA+2")
+                  f"{' '.join(attr_parts)}")
     lines.append(f"物品：{', '.join(f'{k}×{v}' for k,v in c['inventory'].items())}")
 
     coef_parts = []
     for k, v in s["coefficients"].items():
-        emoji = SOLAVIE_DEFAULT[k]["emoji"]
+        emoji = cfg()["coefficients"][k]["emoji"]
         coef_parts.append(f"{emoji}{k}={v}")
     lines.append(f"索拉维尔：忠诚{s['loyalty']} 心情{s['mood']} | {' '.join(coef_parts)}")
 
@@ -497,7 +487,8 @@ def cmd_scene(args):
     else:
         lines.append("当前任务：无（可去 Il Pavone Bianco 找特里娜接任务）")
 
-    lvl, lname, _ = INTEL_TIERS[q["intel_level"]]
+    tier = cfg()["intel"]["tiers"][q["intel_level"]]
+    lname = tier["name"]
     lines.append(f"情报：{lname}（{q['intel_points']}点，完成{q['completed']}任务）")
 
     recent = narr.get("recent_events", [])
@@ -524,7 +515,7 @@ def cmd_scene(args):
 def cmd_missions(args):
     state = load_state()
     done_ids = {h["id"] for h in state["quests"]["history"]}
-    available = [t for t in TASK_POOL if t["id"] not in done_ids]
+    available = [t for t in cfg()["quests"]["pool"] if t["id"] not in done_ids]
     if not available:
         print("🎉 所有任务已完成！")
         return
@@ -541,7 +532,7 @@ def cmd_accept(args):
         state["quests"]["task_queue"] = []
 
     done_ids = {h["id"] for h in state["quests"]["history"]}
-    available = [t for t in TASK_POOL if t["id"] not in done_ids]
+    available = [t for t in cfg()["quests"]["pool"] if t["id"] not in done_ids]
     task = next((t for t in available if t["id"] == args.task_id), None)
     if not task:
         print(f"❌ 任务 {args.task_id} 不存在或已完成")
@@ -635,7 +626,7 @@ def cmd_grow(args):
         print(f"❌ 未知系数：{coef}")
         sys.exit(1)
     old = state["solavie"]["coefficients"][coef]
-    new = round(min(old + args.amount, SOLAVIE_DEFAULT[coef]["max"]), 2)
+    new = round(min(old + args.amount, cfg()["coefficients"][coef]["max"]), 2)
     state["solavie"]["coefficients"][coef] = new
 
     # 亲密阈值检测
@@ -643,7 +634,7 @@ def cmd_grow(args):
         check_bond_threshold(state, old)
 
     save_state(state)
-    print(f"📈 {SOLAVIE_DEFAULT[coef]['emoji']} {SOLAVIE_DEFAULT[coef]['name']}({coef})：{old} → {new}（+{round(new-old,2)}）")
+    print(f"📈 {cfg()["coefficients"][coef]['emoji']} {cfg()["coefficients"][coef]['name']}({coef})：{old} → {new}（+{round(new-old,2)}）")
 
 
 def cmd_bond(args):
@@ -651,7 +642,7 @@ def cmd_bond(args):
     state["solavie"]["loyalty"] = min(100, state["solavie"]["loyalty"] + args.amount)
     old_b = state["solavie"]["coefficients"]["BOND"]
     state["solavie"]["coefficients"]["BOND"] = round(
-        min(old_b + 0.05, SOLAVIE_DEFAULT["BOND"]["max"]), 2
+        min(old_b + 0.05, cfg()["coefficients"]["BOND"]["max"]), 2
     )
     check_bond_threshold(state, old_b)
     save_state(state)
@@ -660,8 +651,8 @@ def cmd_bond(args):
 
 def cmd_shop(args):
     lines = ["🛒 Il Pavone Bianco · 特里娜商店"]
-    equip = [i for i in SHOP_ITEMS if i["type"] in ("equip", "solavie")]
-    gifts = [i for i in SHOP_ITEMS if i["type"] == "gift"]
+    equip = [i for i in cfg()["shop"]["items"] if i["type"] in ("equip", "solavie")]
+    gifts = [i for i in cfg()["shop"]["items"] if i["type"] == "gift"]
     for i, item in enumerate(equip, 1):
         lines.append(f"[{i}] {item['name']} | 💰{item['price']}银币 | {item['effect']}")
     for i, item in enumerate(gifts, len(equip)+1):
@@ -673,7 +664,7 @@ def cmd_buy(args):
     state = load_state()
     idx = int(args.item_id[1:]) - 1 if args.item_id.startswith("s") or args.item_id.startswith("g") else int(args.item_id) - 1
     # 按 id 查找
-    item = next((i for i in SHOP_ITEMS if i["id"] == args.item_id), None)
+    item = next((i for i in cfg()["shop"]["items"] if i["id"] == args.item_id), None)
     if not item:
         print(f"❌ 商品 {args.item_id} 不存在")
         sys.exit(1)
@@ -691,7 +682,7 @@ def cmd_buy(args):
 
 def cmd_gift(args):
     state = load_state()
-    item = next((i for i in SHOP_ITEMS if i["id"] == args.item_id and i["type"] == "gift"), None)
+    item = next((i for i in cfg()["shop"]["items"] if i["id"] == args.item_id and i["type"] == "gift"), None)
     if not item:
         print(f"❌ 礼物 {args.item_id} 不存在")
         sys.exit(1)
@@ -705,13 +696,13 @@ def cmd_gift(args):
     if "BOND" in item["effect"]:
         old_b = state["solavie"]["coefficients"]["BOND"]
         state["solavie"]["coefficients"]["BOND"] = round(
-            min(old_b + 0.05, SOLAVIE_DEFAULT["BOND"]["max"]), 2
+            min(old_b + 0.05, cfg()["coefficients"]["BOND"]["max"]), 2
         )
         check_bond_threshold(state, old_b)
     if "NURSE" in item["effect"]:
         old_n = state["solavie"]["coefficients"]["NURSE"]
         state["solavie"]["coefficients"]["NURSE"] = round(
-            min(old_n + 0.03, SOLAVIE_DEFAULT["NURSE"]["max"]), 2
+            min(old_n + 0.03, cfg()["coefficients"]["NURSE"]["max"]), 2
         )
     state["solavie"]["loyalty"] = min(100, state["solavie"]["loyalty"] + 2)
     state["solavie"]["mood"] = "开心"
@@ -724,8 +715,10 @@ def cmd_gift(args):
 def cmd_intel(args):
     state = load_state()
     lvl = state["quests"]["intel_level"]
-    _, name, desc = INTEL_TIERS[lvl]
-    nxt = INTEL_TIERS[lvl+1][0] if lvl < len(INTEL_TIERS)-1 else -1
+    tiers = cfg()["intel"]["tiers"]
+    tier = tiers[lvl]
+    name, desc = tier["name"], tier["desc"]
+    nxt = tiers[lvl+1]["points"] if lvl < len(tiers)-1 else -1
     points = state["quests"]["intel_points"]
     print(f"📖 {name}")
     print(f"   {desc}")
@@ -748,14 +741,15 @@ def _derive_direction(intim):
     physical_side = "intimate" if py > pn else "reserved"
     disclosure_side = "open" if dy > dn else "private"
 
+    dirs = cfg()["intimacy"]["directions"]
     if physical_side == "reserved" and disclosure_side == "private":
-        return "father_daughter", "父女（守护不越界）"
+        return "father_daughter", dirs["father_daughter"]
     elif physical_side == "intimate" and disclosure_side == "open":
-        return "lovers", "伴侣（身心接近）"
+        return "lovers", dirs["lovers"]
     elif physical_side == "reserved" and disclosure_side == "open":
-        return "siblings", "兄妹（分享不逾矩）"
+        return "siblings", dirs["siblings"]
     else:
-        return "transitional", "过渡态（身体近但心远）"
+        return "transitional", dirs["transitional"]
 
 
 def cmd_intimacy(args):
@@ -786,9 +780,13 @@ def cmd_intimacy(args):
     events = intim.get("events", [])
     if events:
         print(f"   事件历史：")
+        d = cfg()["intimacy"]["directions"]
         dir_names = {
-            "father_daughter": "父女", "lovers": "伴侣",
-            "siblings": "兄妹", "transitional": "过渡态", None: "待定",
+            "father_daughter": d["father_daughter"].split("（")[0],
+            "lovers": d["lovers"].split("（")[0],
+            "siblings": d["siblings"].split("（")[0],
+            "transitional": d["transitional"].split("（")[0],
+            None: "待定",
         }
         for ev in events[-5:]:
             phy = "✅" if ev.get("physical") else ("❌" if ev.get("physical") is False else "?")
@@ -884,7 +882,7 @@ def cmd_intimacy_event(args):
 #  辅助系统命令：训练 / DC暗示 / 系统参考
 # ═══════════════════════════════════════════
 
-TRAINING_SCENARIOS = [
+cfg()["training"]["scenarios"] = [
     {"scene": "🏥 诊所接诊", "main": "TALK", "sub": ["PERCP", "NURSE"], "example": "前台接待、分诊、问病史"},
     {"scene": "🎯 射击训练", "main": "SHOOT", "sub": ["PERCP"], "example": "郊外打靶、移动目标练习"},
     {"scene": "🥷 潜行练习", "main": "STLTH", "sub": ["PERCP"], "example": "夜间追踪、无声移动"},
@@ -893,46 +891,36 @@ TRAINING_SCENARIOS = [
     {"scene": "🗣️ 社交实战", "main": "TALK", "sub": ["BOND"], "example": "集市采买、讨价还价、跟NPC聊天"},
 ]
 
-# 训练成长量表：{评级: (总量下限, 总量上限, 主系数占比)}
-TRAINING_GROWTH = {
-    "critfail": (0.05, 0.08, 0.33),  # 大失败：平摊
-    "fail":     (0.08, 0.12, 0.60),
-    "partial":  (0.12, 0.18, 0.60),
-    "success":  (0.18, 0.25, 0.60),
-    "great":    (0.25, 0.35, 0.50),
-    "legend":   (0.35, 0.50, 0.50),
-}
-
 
 def cmd_train(args):
     """训练系统：查看场景表或计算成长分配"""
     if args.list_scenes:
         print("📋 训练场景对照表：")
         print(f"  {'场景':<16} {'主练':<8} {'副练':<16} {'范例'}")
-        for s in TRAINING_SCENARIOS:
+        for s in cfg()["training"]["scenarios"]:
             subs = ", ".join(s["sub"])
             print(f"  {s['scene']:<16} {s['main']:<8} {subs:<16} {s['example']}")
         return
 
     if args.coef:
         coef = args.coef.upper()
-        if coef not in SOLAVIE_DEFAULT:
+        if coef not in cfg()["coefficients"]:
             print(f"❌ 未知系数：{coef}")
             sys.exit(1)
 
         rating = args.rating or "success"
-        if rating == "critfail":
-            rating = "critfail"
-        if rating not in TRAINING_GROWTH:
+        gt = cfg()["training"]["growth_table"]
+        if rating not in gt:
             print(f"❌ 未知评级：{rating}（可选：critfail/fail/partial/success/great/legend）")
             sys.exit(1)
 
-        lo, hi, main_pct = TRAINING_GROWTH[rating]
+        g = gt[rating]
+        lo, hi, main_pct = g["lo"], g["hi"], g["main_pct"]
         mid = round((lo + hi) / 2, 2)
         main_gain = round(mid * main_pct, 2)
 
         # 查找匹配的训练场景
-        matched = [s for s in TRAINING_SCENARIOS if s["main"] == coef]
+        matched = [s for s in cfg()["training"]["scenarios"] if s["main"] == coef]
         scene_info = matched[0] if matched else None
 
         print(f"🎯 训练建议：{coef} 评级={rating}")
@@ -956,51 +944,44 @@ def cmd_train(args):
     # 无参数默认显示场景表
     print("📋 训练场景对照表：")
     print(f"  {'场景':<16} {'主练':<8} {'副练':<16} {'范例'}")
-    for s in TRAINING_SCENARIOS:
+    for s in cfg()["training"]["scenarios"]:
         subs = ", ".join(s["sub"])
         print(f"  {s['scene']:<16} {s['main']:<8} {subs:<16} {s['example']}")
     print("\n💡 用法：python ttrpg.py train <系数> <评级>  例：train TALK fail")
 
 
 def cmd_dc_hint(args):
-    """根据DC值输出特里娜式难度暗示"""
+    """根据DC值输出NPC式难度暗示（文案来自战役配置）"""
     dc = args.dc
+    hints_config = cfg()["dc_hints"]
     if dc <= 10:
-        hints = [
-            "这种小事，你随便走一趟就办了。",
-            "不费什么劲，就当散个步。",
-            "轻松活儿，你的人闭着眼睛都能干。",
-        ]
+        hints = hints_config["easy"]
+        tier = "轻松"
     elif dc <= 14:
-        hints = [
-            "最近那边不太平，你最好带齐家伙。",
-            "有点棘手，但对你来说不算什么。",
-            "需要点真本事——不过你有。",
-        ]
+        hints = hints_config["medium"]
+        tier = "有挑战"
     else:
-        hints = [
-            "这事不简单，我本来想找更老练的人...",
-            "说实话风险不小，你考虑清楚。",
-            "我不随便给人这个活儿——你懂我的意思。",
-        ]
+        hints = hints_config["hard"]
+        tier = "高风险"
     import random as _random
-    print(f"💬 特里娜难度暗示 (DC≤{dc}→{'轻松' if dc<=10 else '有挑战' if dc<=14 else '高风险'})：")
+    print(f"💬 难度暗示 (DC≤{dc}→{tier})：")
     print(f"   「{_random.choice(hints)}」")
 
 
 def cmd_systems(args):
     """输出系统参考摘要（锻炼/亲密/追踪）"""
+    c = cfg()
     print("=" * 50)
     print("🎯 日常锻炼系统")
     print("=" * 50)
     print("训练场景：")
-    for s in TRAINING_SCENARIOS:
+    for s in c["training"]["scenarios"]:
         subs = ", ".join(s["sub"])
         print(f"  {s['scene']}  主练{s['main']}  副练{subs}")
     print("\n成长量表（train <系数> <评级> 查看具体数值）：")
-    for rating, (lo, hi, pct) in TRAINING_GROWTH.items():
-        label = {"critfail": "大失败", "fail": "失败", "partial": "勉强", "success": "成功", "great": "大成功", "legend": "传奇"}[rating]
-        print(f"  {label:<6} 总量{lo}~{hi}  主系数{int(pct*100)}%")
+    labels = {"critfail": "大失败", "fail": "失败", "partial": "勉强", "success": "成功", "great": "大成功", "legend": "传奇"}
+    for rating, g in c["training"]["growth_table"].items():
+        print(f"  {labels[rating]:<6} 总量{g['lo']}~{g['hi']}  主系数{int(g['main_pct']*100)}%")
 
     print("\n" + "=" * 50)
     print("💕 亲密系统")
@@ -1024,7 +1005,8 @@ def cmd_systems(args):
 def cmd_save(args):
     state = load_state()
     sid = datetime.now().strftime("%Y%m%d_%H%M%S")
-    filepath = SESSIONS_DIR / f"session_{sid}.json"
+    _, sessions_dir, _ = get_state_path()
+    filepath = sessions_dir / f"session_{sid}.json"
     state["session_id"] = sid
     with open(filepath, "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False, indent=2)
@@ -1036,7 +1018,8 @@ def cmd_save(args):
 def cmd_load(args):
     filepath = Path(args.file)
     if not filepath.exists():
-        filepath = SESSIONS_DIR / args.file
+        _, sessions_dir, _ = get_state_path()
+        filepath = sessions_dir / args.file
     if not filepath.exists():
         print(f"❌ 存档不存在：{args.file}")
         sys.exit(1)
@@ -1127,7 +1110,8 @@ def cmd_luck(args):
 #  主入口
 # ═══════════════════════════════════════════
 def main():
-    parser = argparse.ArgumentParser(description="🎲 花冠与火铳 · TTRPG 提词器 v2.0")
+    parser = argparse.ArgumentParser(description="🎲 TTRPG 引擎 · 战役无关的跑团提词器")
+    parser.add_argument("--campaign", "-c", default=None, help="战役ID（默认 flower-crown）")
     sub = parser.add_subparsers(dest="command")
 
     p_roll = sub.add_parser("roll", help="掷骰子")
@@ -1201,6 +1185,18 @@ def main():
     args = parser.parse_args()
     if not args.command:
         parser.print_help()
+        sys.exit(1)
+
+    # 切换战役：设置环境变量让 load_state/save_state 使用正确路径
+    campaign_id = getattr(args, 'campaign', None)
+    if campaign_id:
+        _os.environ["TTRPG_CAMPAIGN"] = campaign_id
+        cfg_reset()
+
+    # 预加载配置以验证战役存在
+    try:
+        cfg()
+    except SystemExit:
         sys.exit(1)
 
     cmds = {
