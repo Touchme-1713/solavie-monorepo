@@ -68,12 +68,10 @@
 |:--:|:----|:----:|:----|
 | 00 | **claude-launcher** ← 当前 | 🟢 | 本仓库（GitHub: ZSK1713/--） |
 | 01 | `solavie-butler/` | 🟢 活跃 | 独立 git |
-| 02 | `ssh-warden/` | 🟢 活跃 | 独立 git |
+| 02 | `ssh-warden/` | 🟢 活跃 | 独立 git（含 remote/ remote-tmp/） |
 | 03 | `claude-local-proxy/` | 🟡 进行中 | 独立 git |
 | 04 | `story/` | 🟢 活跃 | 独立 git |
-| 05 | `remote/` | ⚪ 待用 | 独立 git |
-| 06 | `remote-tmp/` | ⚪ 待用 | 独立 git |
-| 07 | `solavie-pixel-manager/` | 🟡 新建 | 独立 git |
+| 05 | `solavie-pixel-manager/` | 🟡 新建 | 独立 git |
 
 各项目已拆分独立 git 仓库，根仓库仅跟踪 `claude-launcher/`。
 

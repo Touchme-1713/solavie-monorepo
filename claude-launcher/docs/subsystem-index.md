@@ -10,12 +10,10 @@
 |:--:|:----|:----:|:----:|:--------:|:------|
 | 00 | **claude-launcher** | 🟢 活跃 | `v3.x` | 2026-06-07 | 主项目：猫娘仪表盘 + Skill 定义 + 管家集成 |
 | 01 | **solavie-butler** | 🟢 活跃 | `v1.0.0` | 2026-06-07 | 薇儿管家系统（待办/日志/项目登记） |
-| 02 | **ssh-warden** | 🟢 活跃 | `v1.1.0` | 2026-06-07 | SSH 远程服务器管家 + 远程设备管理 |
+| 02 | **ssh-warden** | 🟢 活跃 | `v1.2.0` | 2026-06-07 | SSH 远程服务器管家 + 远程设备管理（含 remote/ remote-tmp/） |
 | 03 | **claude-local-proxy** | 🟡 进行中 | `v0.1.0` | 2026-06-07 | 本地 API 代理拦截脚本 |
 | 04 | **story** | 🟢 活跃 | `v2.x` | 2026-06-07 | 花冠与火铳 小说 + TTRPG 跑团 |
-| 05 | **remote** | ⚪ 待用 | `v1.0.0` | 2026-06-01 | 远程同步目录 |
-| 06 | **remote-tmp** | ⚪ 待用 | `v1.0.0` | 2026-06-01 | 远程临时目录 |
-| 07 | **solavie-pixel-manager** | 🟡 新建 | `v0.1.0` | 2026-06-07 | 像素画管理：一键替换/回滚/归档 |
+| 05 | **solavie-pixel-manager** | 🟡 新建 | `v0.1.0` | 2026-06-07 | 像素画管理：一键替换/回滚/归档 |
 
 ---
 
@@ -50,10 +48,11 @@
 |:----|:------|
 | 路径 | `Projects/ssh-warden/` |
 | 仓库 | 独立 git（无远程） |
-| 版本 | `v1.0.0` |
+| 版本 | `v1.2.0` |
 | 状态 | 🟢 活跃 |
 | 核心功能 | SSH 服务器登记、密钥管理、连接执行 + 远程设备管理（NAS 挂载/远程终端） |
 | 关键文件 | `warden.sh`, `warden-config.sh`, `lib/`, `remote-mount.sh`, `remote-config.sh` |
+| 内嵌模块 | `remote/`（同步目录）、`remote-tmp/`（临时目录）作为 git submodule |
 
 ### 03 · claude-local-proxy
 
@@ -78,27 +77,7 @@
 | 核心功能 | 花冠与火铳 小说正文 + TTRPG 跑团系统 |
 | 关键文件 | `setting.md`, `破甲弹.md`, `chapters/`, `ttrpg/` |
 
-### 05 · remote
-
-| 字段 | 内容 |
-|:----|:------|
-| 路径 | `Projects/remote/` |
-| 仓库 | 独立 git（无远程） |
-| 版本 | `v1.0.0` |
-| 状态 | ⚪ 待用 |
-| 核心功能 | 与远程机器同步的目录（公司电脑等） |
-
-### 06 · remote-tmp
-
-| 字段 | 内容 |
-|:----|:------|
-| 路径 | `Projects/remote-tmp/` |
-| 仓库 | 独立 git（无远程） |
-| 版本 | `v1.0.0` |
-| 状态 | ⚪ 待用 |
-| 核心功能 | 远程临时文件目录（储备地） |
-
-### 07 · solavie-pixel-manager
+### 05 · solavie-pixel-manager
 
 | 字段 | 内容 |
 |:----|:------|
@@ -118,6 +97,7 @@
 | 2026-06-07 | 🏗️ 首次建立本索引（拆分独立仓库完成） |
 | 2026-06-07 | 🌐 remote-mount.sh 从 dashboard 迁入 ssh-warden + 去除 Tailscale |
 | 2026-06-07 | 🎀 新增 solavie-pixel-manager 项目 + 像素相关文档归位 claude-launcher/docs/ |
+| 2026-06-07 | 📂 remote/ remote-tmp/ 移入 ssh-warden（v1.2.0）统一管理 |
 
 ---
 
