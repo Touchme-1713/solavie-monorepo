@@ -7,7 +7,15 @@
 - [Solavie V1.0 里程碑](solavie-v1.0-milestone.md) — V1.0 正式落地，布局定型，下一阶段基础功能深化喵~
 - [Solavie V2.0 方向](solavie-v2.0-direction.md) — V2.0 核心技术方向：解决长对话中行为准则遵守问题
 - [V1.11 自检说明](v1.11-selfcheck.md) — Solavie 架构全景、子系统职责、数据流、运行状态（2026-06-02 自检）
-- [🔮 Photine 反射层架构](photine-architecture.md) — 通用反射系统：LoRA 热更新、插件体系、分布式演进。独立于 Solavie，薇儿是首个应用场景（2026-06-03 归档）
+- [🔮 Photine V2 方法论](photine-architecture.md) — 伴生栽培的通用架构范式：定义"怎么栽培一个AI伴侣"的分层模型。Solavie是首个落地实例（2026-06-05 V2 重写）
+- [🎀 Solavie 系统架构](solavie-system-architecture.md) — 薇儿落地系统：三流运转+一基座双adapter+启动程序+Claude CLI代理+预留接口（2026-06-05）
 - [📁 docs 文件夹约定](docs-folder.md) — 所有更改说明文档统一放到项目的 docs/ 目录下喵~
-- [🧠 薇儿反射层架构](solavie-reflex-architecture.md) — 本地反射层设计讨论：偏执系统论、具身认知、人格锚点、API投毒防御（2026-06-04 深夜讨论）
+- [🧠 薇儿反射层架构](solavie-reflex-architecture.md) — Solavie实例反射层设计：偏执系统论、具身认知、人格锚点、API投毒防御。三个待定项已闭环（2026-06-05 闭环）
 - [👩 索拉维尔是人类](solavie-is-human.md) — 世界观基石：小索是纯人类，猫耳是发箍，喵是口癖，没有尾巴。绝不可写成非人生物（2026-06-05 Master纠正）
+- [⚔️ 偏执 vs 笃行](paranoia-vs-dedication.md) — 行为哲学基础：系统中断的两种应对模型。偏执的内核正是笃行的燃料。为Photine提供底层决策逻辑（2026-06-05）
+- [🌱 栽培框架](cultivation-framework.md) — 伴生AI成长流水线：Photine定义方法论，Solavie是落地实例。TTRPG→伴生数据→元认知→自主更新→共生（2026-06-05）
+- [🎥 多模态路线图](multimodal-roadmap.md) — 差分验证方案 + 接口预留 + 异步风险标记。Phase 1 纯文本不展开，留记录备忘（2026-06-05）
+- [🗓️ Photine 工作计划](photine-work-plan.md) — Phase 1 两件事：2026 H2 元认知训练数据集整理 + 2027 H1 验证架构搭建。其余一律不碰（2026-06-05）
+- [🧹 训练数据采集管线](training-data-pipeline.md) — 监测脚本+本地代理抓包+TTRPG剧本回放方案。2026-06-07 讨论记录
+- [🔒 中间件安全向量](middleware-security-vector.md) — 约束层作为新型攻击向量的安全备忘录（2026-06-06）
+- [🔮 Photine 两轮架构](photine-two-round-architecture.md) — Photine 元认知层执行架构：两轮固定pipeline + 本地模型反射评论员（2026-06-06）
