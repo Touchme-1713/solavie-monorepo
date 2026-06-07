@@ -60,12 +60,21 @@
 
 # 项目索引
 
-## 已有项目
+> 完整详情见 [`docs/subsystem-index.md`](docs/subsystem-index.md)（每次主项目更新时同步维护）
 
-- `claude-launcher/` — 薇儿仪表盘、Skill 定义、管家集成（当前项目）
-- `solavie-butler/` — 薇儿管家系统（待办/日志/项目登记）
-- `story/` — 花冠与火铳 小说 + TTRPG 跑团
-- `claude-local-proxy/` — 本地 API 代理拦截脚本（进行中）
+## 概览
+
+| ID | 项目 | 状态 | 仓库 |
+|:--:|:----|:----:|:----|
+| 00 | **claude-launcher** ← 当前 | 🟢 | 本仓库（GitHub: ZSK1713/--） |
+| 01 | `solavie-butler/` | 🟢 活跃 | 独立 git |
+| 02 | `ssh-warden/` | 🟢 活跃 | 独立 git |
+| 03 | `claude-local-proxy/` | 🟡 进行中 | 独立 git |
+| 04 | `story/` | 🟢 活跃 | 独立 git |
+| 05 | `remote/` | ⚪ 待用 | 独立 git |
+| 06 | `remote-tmp/` | ⚪ 待用 | 独立 git |
+
+各项目已拆分独立 git 仓库，根仓库仅跟踪 `claude-launcher/`。
 
 ## Skill 注册
 
