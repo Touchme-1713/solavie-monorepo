@@ -65,9 +65,44 @@
       "project": "general",
       "priority": "high",
       "created_at": "2026-06-03T01:17:50.346251",
+      "notified": true,
+      "done": true,
+      "due_at": "2026-06-06T09:00:00",
+      "done_at": "2026-06-07T02:26:34"
+    },
+    {
+      "id": "r260605181915663",
+      "text": "add 明晚讨论数据集整理的具体办法——TTRPG数据提取方案、标注流程、Schema定型 --when",
+      "type": "due",
+      "project": "general",
+      "priority": "medium",
+      "created_at": "2026-06-05T18:19:15.697559",
+      "notified": true,
+      "done": true,
+      "due_at": "2026-06-06T20:00:00",
+      "done_at": "2026-06-07T02:26:34"
+    },
+    {
+      "id": "r260607003604440",
+      "text": "明早 破甲弹拆解 + 数据清洗脚本搭建 --when",
+      "type": "due",
+      "project": "general",
+      "priority": "medium",
+      "created_at": "2026-06-07T00:36:04.792779",
+      "notified": true,
+      "done": false,
+      "due_at": "2026-06-07T10:00:00"
+    },
+    {
+      "id": "r260607103012345",
+      "text": "初步搭建会话记录的整理脚本",
+      "type": "pending",
+      "project": "general",
+      "priority": "medium",
+      "created_at": "2026-06-07T10:30:00",
       "notified": false,
       "done": false,
-      "due_at": "2026-06-06T09:00:00"
+      "due_at": ""
     }
   ]
 }
