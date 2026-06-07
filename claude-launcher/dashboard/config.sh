@@ -95,4 +95,4 @@ fi
 unset _cfg _u _m _p _s
 
 # ── 远程设备配置 ──────────────────────────────────────────────────────────
-source "$(dirname "${BASH_SOURCE[0]}")/remote-config.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/remote-devices.sh"
