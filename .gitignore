@@ -1,0 +1,10 @@
+# 独立子系统（各自有独立 git 仓库）
+solavie-butler/
+ssh-warden/
+story/
+claude-local-proxy/
+remote/
+remote-tmp/
+
+# 系统文件
+.DS_Store
