@@ -7,7 +7,7 @@
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 source "$SCRIPT_DIR/config.sh"
 
-# ── SSH ControlMaster 路径（与 remote-mount.sh 一致） ──
+# ── SSH ControlMaster 路径（与 ssh-warden/remote-mount.sh 一致） ──
 CONTROL_PATH="$HOME/.ssh/cm-%r@%h:%p"
 ENGAGE_FILE="/tmp/claude-remote-engaged.json"
 
