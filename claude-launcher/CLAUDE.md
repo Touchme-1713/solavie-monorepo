@@ -42,7 +42,7 @@
 
 ## ✅ 可自主执行
 
-1. 操控现有子系统（仪表盘重启、配置切换、cv 管家、ssh-warden）
+1. 操控现有子系统（仪表盘重启、配置切换、cv 管家、ssh-warden、本地代理）
 2. 读取与分析文件（读代码、理解架构、找出问题）
 3. 提交 Master 在 pane 2 亲手做出的改动（git add + commit + push）
 4. 允许生成创建修改markdown格式的文档，但不能改变文件类型
@@ -69,9 +69,11 @@
 | 00 | **claude-launcher** ← 当前 | 🟢 | 本仓库（GitHub: ZSK1713/--） |
 | 01 | `solavie-butler/` | 🟢 活跃 | 独立 git |
 | 02 | `ssh-warden/` | 🟢 活跃 | 独立 git（含 remote/ remote-tmp/） |
-| 03 | `claude-local-proxy/` | 🟡 进行中 | 独立 git |
+| 03 | `claude-local-proxy/` | 🟢 活跃 | 独立 git |
 | 04 | `story/` | 🟢 活跃 | 独立 git |
 | 05 | `solavie-pixel-manager/` | 🟡 新建 | 独立 git |
+| 06 | `solavie-ttrpg/` | 🟢 活跃 | 独立 git |
+| 07 | `knowledge-base/` | 🟢 活跃 | 独立 git |
 
 各项目已拆分独立 git 仓库，根仓库仅跟踪 `claude-launcher/`。
 
@@ -80,3 +82,5 @@
 | 名称 | 触发关键词 | 功能 |
 |:----|:----------|:-----|
 | `new-project` | 新建项目/新项目/创建项目 | 自动创建项目目录结构并登记到管家系统和本索引 |
+| `extract-conversation` | 导出对话/提取对话/导出跑团记录/生成对话历史 | 从代理 session 提取可读 Markdown 对话，自动分日常/跑团 |
+| `knowledge-base` | 查资料/搜索知识库/查笔记/搜考研/搜跑团背景/知识库 | 语义搜索知识库：grep 精确查 + LanceDB 语义搜 → 返回相关文件路径 |

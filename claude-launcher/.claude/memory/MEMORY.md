@@ -19,3 +19,4 @@
 - [🧹 训练数据采集管线](training-data-pipeline.md) — 监测脚本+本地代理抓包+TTRPG剧本回放方案。2026-06-07 讨论记录
 - [🔒 中间件安全向量](middleware-security-vector.md) — 约束层作为新型攻击向量的安全备忘录（2026-06-06）
 - [🔮 Photine 两轮架构](photine-two-round-architecture.md) — Photine 元认知层执行架构：两轮固定pipeline + 本地模型反射评论员（2026-06-06）
+- [🔀 本地代理](claude-local-proxy.md) — 本地 API 代理服务：请求拦截记录、多服务商切换、session 数据结构（2026-06-07）

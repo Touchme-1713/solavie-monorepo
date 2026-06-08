@@ -14,6 +14,8 @@
 | 03 | **claude-local-proxy** | 🟡 进行中 | `v0.1.0` | 2026-06-07 | 本地 API 代理拦截脚本 |
 | 04 | **story** | 🟢 活跃 | `v2.x` | 2026-06-07 | 花冠与火铳 小说 + TTRPG 跑团 |
 | 05 | **solavie-pixel-manager** | 🟡 新建 | `v0.1.0` | 2026-06-07 | 像素画管理：一键替换/回滚/归档 |
+| 06 | **solavie-ttrpg** | 🟢 活跃 | `v1.x` | 2026-06-07 | 花冠与火铳 TTRPG 引擎脚本 |
+| 07 | **knowledge-base** | 🟢 活跃 | `v0.1.0` | 2026-06-08 | 本地知识库：Markdown + Obsidian + LanceDB 语义索引 |
 
 ---
 
@@ -88,6 +90,30 @@
 | 核心功能 | 像素画帧管理：一键替换仪表盘像素画 + 更新记录回滚 + 成果分类保存 |
 | 关键文件 | `manager.sh`, `archive/` |
 
+### 06 · solavie-ttrpg
+
+| 字段 | 内容 |
+|:----|:------|
+| 路径 | `Projects/solavie-ttrpg/` |
+| 仓库 | 独立 git（无远程） |
+| 版本 | `v1.x` |
+| 状态 | 🟢 活跃 |
+| 核心功能 | 花冠与火铳 TTRPG 引擎脚本（检定/任务/成长/亲密/存档） |
+| 关键文件 | `ttrpg.py` |
+
+### 07 · knowledge-base
+
+| 字段 | 内容 |
+|:----|:------|
+| 路径 | `Projects/knowledge-base/` |
+| 仓库 | 独立 git（无远程） |
+| 版本 | `v0.1.0` |
+| 状态 | 🟢 活跃 |
+| 核心功能 | 本地知识库：考研资料 + 跑团背景 + 个人笔记。Markdown + Obsidian 双向链接 + BGE-small-zh + LanceDB 语义索引 |
+| 关键文件 | `scripts/convert.py`, `scripts/build_index.py`, `scripts/search.py` |
+| 依赖 | `sentence-transformers`, `lancedb`, `pymupdf`, `ebooklib`, `beautifulsoup4` |
+| 备注 | 向量库只存摘要不切片正文，查询返回文件路径后 Read 完整内容 |
+
 ---
 
 ## 更新记录
@@ -98,6 +124,8 @@
 | 2026-06-07 | 🌐 remote-mount.sh 从 dashboard 迁入 ssh-warden + 去除 Tailscale |
 | 2026-06-07 | 🎀 新增 solavie-pixel-manager 项目 + 像素相关文档归位 claude-launcher/docs/ |
 | 2026-06-07 | 📂 remote/ remote-tmp/ 移入 ssh-warden（v1.2.0）统一管理 |
+| 2026-06-08 | 📚 新增 07-knowledge-base：本地知识库（Markdown + Obsidian + LanceDB 语义索引） |
+| 2026-06-08 | 🎲 补充 06-solavie-ttrpg（此前遗漏） |
 
 ---
 

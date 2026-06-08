@@ -1,0 +1,13 @@
+# 战役存档（包含角色数据）
+campaigns/*/sessions/
+
+# Python
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
