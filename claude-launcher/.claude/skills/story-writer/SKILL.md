@@ -1,6 +1,6 @@
 ---
 name: story-writer
-description: 基于《花冠与火铳》设定文档（story/setting.md）生成小说正文。包含四页大纲、人物背景、场景清单、Step 9 级场景规划等完整创作素材。当 Master 说"写小说"、"继续写"、"生成第X章"时触发。
+description: 基于《花冠与火铳》设定文档生成小说正文。知识库路径：knowledge-base/ttrpg/花冠与火铳/，原始设定：story/setting.md。包含四页大纲、人物背景、场景清单、Step 9 级场景规划等完整创作素材。当 Master 说"写小说"、"继续写"、"生成第X章"时触发。
 allowed-tools:
   - Read
   - Write
@@ -11,9 +11,12 @@ allowed-tools:
 
 ## 设定文档路径
 
-```
-/Users/clstmleng/Projects/story/setting.md
-```
+| 路径 | 用途 |
+|:-----|:-----|
+| `story/setting.md` | 原始设定卷（完整版，含动态实体知识库） |
+| `knowledge-base/ttrpg/花冠与火铳/` | 📚 知识库版本（分拆为世界观/势力/人物/地点/事件） |
+
+GM 可从任意路径查阅设定。知识库版本按 Obsidian 双向链接组织，方便跳转。
 
 ## 核心世界观速览
 

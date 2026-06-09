@@ -1,3 +1,4 @@
+- [💼 Master 基本信息](master-context.md) — Master 在深圳·武测公司上班，老板武大毕业
 - [🔐 ssh-warden](ssh-warden.md) — SSH 远程服务器管家，登记/密钥/连接/执行全流程管理
 - [腾讯云龙虾 🦞](tencent-cloud-lobster.md) — ubuntu@134.175.196.135:22，由 ssh-warden 管理
 - [自检模式](self-check-mode.md) — Master 说"自检模式"时：cd 到项目根目录 → 展示完整项目索引 → 检查管家状态 → 待命

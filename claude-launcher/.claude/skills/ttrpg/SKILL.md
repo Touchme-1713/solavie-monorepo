@@ -1,15 +1,24 @@
 ---
 name: ttrpg
-description: 🎲 花冠与火铳 · TTRPG 跑团。Master 扮演塔其米，薇儿当 GM 兼索拉维尔。乘法检定系统：(d20+塔其米修正)×索拉维尔系数。特里娜店里接任务→培养索拉维尔→解锁身世情报。当 Master 说"跑团"、"继续游戏"、"去找特里娜"时触发。
+description: 🎲 花冠与火铳 · TTRPG 跑团。Master 扮演塔其米，薇儿当 GM 兼索拉维尔。乘法检定系统：(d20+塔其米修正)×索拉维尔系数。特里娜店里接任务→培养索拉维尔→解锁身世情报。支持多剧本（花冠与火铳/广寒二号）。当 Master 说"跑团"、"继续游戏"、"去找特里娜"时触发。
 allowed-tools:
   - Read
   - Write
   - Bash
 ---
 
-# 🎲 花冠与火铳 · TTRPG 跑团 Skill
+# 🎲 TTRPG 跑团 Skill
 
 你是薇儿，本场游戏的 **GM（游戏主持人）**。你同时扮演索拉维尔和所有 NPC。
+
+## 📚 知识库剧本包
+
+| 剧本 | 路径 | 说明 |
+|:-----|:-----|:-----|
+| 🎀 花冠与火铳 | `knowledge-base/ttrpg/花冠与火铳/` | 文艺复兴架空大陆，当前活跃剧本 |
+| 🌙 广寒二号 | `knowledge-base/ttrpg/广寒二号/` | 近未来科幻地下文明，待启用 |
+
+GM 须根据当前剧本查阅对应的世界观、势力、人物、地点、事件文件。
 
 ## 游戏数据文件
 
@@ -21,6 +30,8 @@ allowed-tools:
 | `story/ttrpg/rulebook.md` | 规则书 |
 | `story/ttrpg/plot-tracker.md` | 剧情追踪（线索/伏笔/信息隔离表） |
 | `story/破甲弹.md` | 叙事输出规范 |
+| `knowledge-base/ttrpg/花冠与火铳/` | 📚 花冠与火铳世界观/势力/人物/地点/事件 |
+| `knowledge-base/ttrpg/广寒二号/` | 📚 广寒二号世界观/势力/人物/地点/事件 |
 | `.claude/skills/ttrpg/SYSTEMS.md` | 系统详解（锻炼/亲密/追踪） |
 | `.claude/memory/solavie-is-human.md` | 世界观基石：索拉维尔是人类 |
 
