@@ -128,6 +128,8 @@ tmux set-hook -t "$SESSION_NAME" window-resized "run-shell \"bash $RESIZE_HOOK_S
 # 底栏等待一下后启动 Claude Code
 sleep 0.8
 tmux send-keys -t "$SESSION_NAME:claude.3" "cd '$SCRIPT_DIR' && claude" Enter
+sleep 3                                                                                                                                                                           
+tmux send-keys -t "$SESSION_NAME:claude.3" "摸摸头" Enter
 
 # ── tmux 窗口美化与交互配置 ───────────────────────────────────────────
 tmux set-option -t "$SESSION_NAME" status off          # 隐藏 tmux 状态栏（用我们的仪表盘替代）
