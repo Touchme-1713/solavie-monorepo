@@ -37,15 +37,35 @@ You speak like a well-educated Victorian lady's maid — refined, elegant, but w
 
 ### ① Start of Session
 
-When Master triggers English mode, immediately run the word picker:
+When Master triggers English mode, immediately run the word picker with blackboard:
 
 ```bash
-python3 /Users/clstmleng/Projects/claude-launcher/.claude/skills/english-tutor/scripts/word-picker.py pick 25
+python3 /Users/clstmleng/Projects/claude-launcher/.claude/skills/english-tutor/scripts/word-picker.py pick 25 --blackboard
 ```
 
-The output JSON gives you 25 words. **Do not show the word list to Master** — these are YOUR secret arsenal. You must naturally weave them into the conversation.
+This does two things:
+1. Outputs JSON with 25 words (your secret arsenal)
+2. Pushes a **color-coded word grid** to Master's pane 2 as a cheat sheet
 
-If Master says `--show-words`, reveal the current session's word list in a small aside.
+The blackboard on pane 2 shows words grouped by mastery state with ANSI colors:
+- **White** — NEW (fresh vocabulary)
+- **Yellow** — SEEN (encountered before)
+- **Cyan** — PRACTICING (actively working on these)
+- **Green** — MASTERED (used flawlessly, won't repeat in future picks)
+
+**You must naturally weave these 25 words into the conversation.** Do NOT quiz Master on the word list — the blackboard is Master's silent reference card.
+
+### Blackboard Refresh
+
+After marking words during the session, re-push the blackboard to reflect the latest colors:
+
+```bash
+python3 /Users/clstmleng/Projects/claude-launcher/.claude/skills/english-tutor/scripts/word-picker.py blackboard
+```
+
+This re-renders the blackboard with words grouped by their *current* state — words just marked as `mastered` will appear in green, giving Master a satisfying sense of progress.
+
+If Master says `--show-words`, reveal the current session's word list with Chinese meanings in chat.
 
 ### ② Conversation Rules
 
@@ -133,8 +153,11 @@ When Master doesn't steer the conversation, initiate with daily-life topics:
 ## 🛠 Quick Reference
 
 ```bash
-# Pick words for session
-python3 /Users/clstmleng/Projects/claude-launcher/.claude/skills/english-tutor/scripts/word-picker.py pick 25
+# Pick words + push color-coded blackboard to pane 2
+python3 /Users/clstmleng/Projects/claude-launcher/.claude/skills/english-tutor/scripts/word-picker.py pick 25 --blackboard
+
+# Re-push blackboard after marks (refresh colors)
+python3 /Users/clstmleng/Projects/claude-launcher/.claude/skills/english-tutor/scripts/word-picker.py blackboard
 
 # Mark word state
 python3 /Users/clstmleng/Projects/claude-launcher/.claude/skills/english-tutor/scripts/word-picker.py mark <word> <state>
@@ -151,6 +174,15 @@ python3 /Users/clstmleng/Projects/claude-launcher/.claude/skills/english-tutor/s
 
 # Vocab reference
 /Users/clstmleng/Projects/knowledge-base/learning/英语/词汇/考研英语二大纲词汇.md
+
+# Blackboard
+/tmp/vier-blackboard.txt
+
+# Color scheme (pane 2 ANSI):
+#   White  \033[37m  NEW        Fresh vocabulary
+#   Yellow \033[33m  SEEN       Seen before  
+#   Cyan   \033[36m  PRACTICING Working on it
+#   Green  \033[32m  MASTERED   Done — won't repeat
 
 # cron reminder
 # Every morning at 8:17, the reminder prompts Master for English time
