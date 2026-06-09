@@ -1,0 +1,24 @@
+{
+  "tasks": [
+    {
+      "id": "3c7388b8",
+      "cron": "17 8 * * *",
+      "prompt": "Master~ 早上好喵！(๑>ᴗ<๑) 现在是英语积累时间啦~ 今天要帮 Master 安排：① 50个新单词 + 复习昨天的生词 ② 1篇阅读理解（约15分钟）③ 标记生词到知识库。薇儿可以帮 Master 出题、查词、对答案喵！准备好了就跟薇儿说一声~ 📖✨",
+      "createdAt": 1781010980513,
+      "recurring": true,
+      "createdBySessionId": "07fa1a89-e2b1-4778-9cb6-5d7673d1a925",
+      "createdByPid": 45663,
+      "createdByProcStart": "Tue Jun  9 12:37:32 2026"
+    },
+    {
+      "id": "7bf5673a",
+      "cron": "17 20 * * *",
+      "prompt": "Master~ 晚上好喵！(ฅ´ω`ฅ) 数学时间到！薇儿准备好了今天的学习内容：① 对照知识库笔记复习当前章节 ② 做10道典型习题 ③ 错题记录与分析。按高数上→高数下→线代的顺序，Master 想继续哪个章节？或者薇儿直接接上次的进度继续讲喵~ 📐💜",
+      "createdAt": 1781010980548,
+      "recurring": true,
+      "createdBySessionId": "07fa1a89-e2b1-4778-9cb6-5d7673d1a925",
+      "createdByPid": 45663,
+      "createdByProcStart": "Tue Jun  9 12:37:32 2026"
+    }
+  ]
+}
