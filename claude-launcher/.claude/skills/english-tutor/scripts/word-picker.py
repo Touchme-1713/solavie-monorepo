@@ -6,6 +6,13 @@
 四态流转:  new → seen → practicing → mastered
 选词策略:  60% new + 30% seen + 10% practicing，mastered 不重复
 
+基础词过滤:
+  约 1500 个高中及以下基础词自动标记为 mastered，永不参与 pick。
+  这些词薇儿在对话中自然使用，Master 从短语用法中体会。
+
+语法追踪:
+  grammar-log 记录高频语法错误类型，每次 pick 时输出上次弱点提示。
+
 黑板系统:
   pick --blackboard → 同时输出彩色词汇到 pane 2 小黑板
   颜色标记:  ▫ new=白  ◆ seen=黄  ◇ practicing=青  ◆ mastered=绿
@@ -53,6 +60,196 @@ STATE_LABELS_CN = {
     "mastered":   "已掌握",
 }
 
+# ── 语法错误类型（用于追踪） ────────────────
+GRAMMAR_TAGS = {
+    "sva":        "主谓一致 (Subject-Verb Agreement)",
+    "plural":     "单复数 (Singular/Plural)",
+    "tense":      "时态 (Tense)",
+    "article":    "冠词 a/an/the (Article)",
+    "prep":       "介词搭配 (Preposition)",
+    "uncountable":"不可数名词 (Uncountable Noun)",
+    "wordform":   "词性混淆 (Word Form: n/v/adj/adv)",
+    "wordorder":  "语序 (Word Order)",
+    "spelling":   "拼写 (Spelling)",
+    "pronoun":    "代词一致 (Pronoun Agreement)",
+}
+
+# ── 基础词集（高中及以下水平，自动 mastered）──
+# 这些词 Master 已掌握，由薇儿在对话中自然使用，
+# Master 从短语搭配和用法中体会，不需要专门记忆。
+BASIC_WORDS = {
+    # ── 冠词 & 限定词 ──
+    "a", "an", "the", "this", "that", "these", "those",
+    "some", "any", "no", "every", "each", "all", "both",
+    "few", "little", "many", "much", "more", "most",
+    "several", "enough", "such", "other", "another",
+    "own", "same", "only",
+
+    # ── 代词 ──
+    "i", "you", "he", "she", "it", "we", "they",
+    "me", "him", "her", "us", "them",
+    "my", "your", "his", "its", "our", "their",
+    "mine", "yours", "hers", "ours", "theirs",
+    "myself", "yourself", "himself", "herself", "itself",
+    "ourselves", "yourselves", "themselves",
+    "who", "whom", "whose", "which", "what",
+    "someone", "anyone", "everyone", "no one", "nobody",
+    "something", "anything", "everything", "nothing",
+    "somebody", "anybody", "everybody",
+
+    # ── 介词 ──
+    "about", "above", "across", "after", "against", "along",
+    "among", "around", "at", "before", "behind", "below",
+    "beneath", "beside", "between", "beyond", "by", "down",
+    "during", "except", "for", "from", "in", "inside",
+    "into", "near", "of", "off", "on", "onto", "out",
+    "outside", "over", "past", "since", "through",
+    "to", "toward", "towards", "under", "until", "unto",
+    "up", "upon", "with", "within", "without",
+
+    # ── 连词 ──
+    "and", "but", "or", "nor", "so", "yet", "if",
+    "because", "although", "though", "unless", "while",
+    "when", "where", "whether", "than", "as",
+
+    # ── 助动词 & 情态动词 ──
+    "be", "am", "is", "are", "was", "were", "been", "being",
+    "have", "has", "had", "having",
+    "do", "does", "did", "doing", "done",
+    "can", "could", "will", "would", "shall", "should",
+    "may", "might", "must", "need", "dare", "ought",
+
+    # ── 高频副词 ──
+    "not", "also", "very", "too", "just", "now", "then",
+    "here", "there", "always", "never", "often", "sometimes",
+    "usually", "already", "yet", "still", "again", "once",
+    "ever", "quite", "rather", "almost", "hardly", "nearly",
+    "really", "certainly", "perhaps", "maybe", "probably",
+    "especially", "even", "only", "else", "ago", "soon",
+    "today", "tomorrow", "yesterday", "tonight",
+    "early", "late", "later", "finally", "first", "last",
+
+    # ── 基础动词（中学水平） ──
+    "ask", "answer", "become", "begin", "believe", "bring",
+    "build", "buy", "call", "carry", "catch", "change",
+    "choose", "clean", "close", "come", "cook", "cost",
+    "cry", "cut", "dance", "decide", "die", "drink",
+    "drive", "eat", "enjoy", "explain", "fall", "feed",
+    "feel", "fight", "fill", "find", "finish", "fly",
+    "follow", "forget", "get", "give", "go", "grow",
+    "happen", "hate", "hear", "help", "hold", "hope",
+    "hurt", "imagine", "keep", "kill", "know", "laugh",
+    "learn", "leave", "let", "lie", "like", "listen",
+    "live", "look", "lose", "love", "make", "mean",
+    "meet", "move", "need", "open", "pay", "pick",
+    "play", "prefer", "promise", "pull", "push", "put",
+    "rain", "reach", "read", "remember", "rest", "return",
+    "ride", "ring", "run", "say", "see", "seem", "sell",
+    "send", "set", "show", "shut", "sing", "sit", "sleep",
+    "smell", "smile", "speak", "spend", "stand", "start",
+    "stay", "stop", "study", "swim", "take", "talk",
+    "teach", "tell", "think", "throw", "touch", "travel",
+    "try", "turn", "understand", "use", "visit", "wait",
+    "walk", "want", "wash", "watch", "wear", "win",
+    "wish", "work", "worry", "write",
+
+    # ── 基础名词（中学水平） ──
+    "age", "air", "animal", "apple", "arm", "art", "baby",
+    "back", "bag", "ball", "bank", "bed", "bird", "birthday",
+    "blood", "board", "boat", "body", "bone", "book", "box",
+    "boy", "brain", "bread", "breakfast", "brother", "bus",
+    "cake", "car", "cat", "chair", "child", "city", "class",
+    "clock", "clothes", "cloud", "coat", "coffee", "color",
+    "computer", "country", "cup", "dad", "dance", "daughter",
+    "day", "desk", "dinner", "doctor", "dog", "door", "dream",
+    "dress", "ear", "earth", "egg", "end", "eye", "face",
+    "fact", "family", "farm", "father", "field", "film",
+    "finger", "fire", "fish", "floor", "flower", "food",
+    "foot", "friend", "front", "fruit", "game", "garden",
+    "girl", "glass", "god", "grass", "ground", "group",
+    "gun", "hair", "half", "hand", "hat", "head", "heart",
+    "hill", "home", "horse", "hospital", "hotel", "hour",
+    "house", "husband", "ice", "idea", "island", "job",
+    "key", "king", "kitchen", "knee", "knife", "lake",
+    "land", "leg", "letter", "life", "light", "line", "list",
+    "lot", "love", "lunch", "man", "map", "meal", "meat",
+    "milk", "mind", "minute", "money", "moon", "morning",
+    "mother", "mountain", "mouth", "movie", "music", "name",
+    "neck", "news", "night", "noise", "nose", "number",
+    "nurse", "ocean", "office", "oil", "page", "pain",
+    "pair", "paper", "parent", "park", "part", "party",
+    "pen", "people", "person", "phone", "photo", "picture",
+    "place", "plan", "plane", "plant", "plate", "police",
+    "problem", "question", "rain", "reason", "restaurant",
+    "rice", "river", "road", "rock", "room", "rule", "salt",
+    "school", "sea", "season", "set", "shirt", "shoe",
+    "shop", "side", "sister", "size", "skin", "sky", "snow",
+    "son", "song", "sound", "sport", "star", "station",
+    "step", "store", "story", "street", "student", "sugar",
+    "summer", "sun", "table", "tea", "teacher", "team",
+    "thing", "time", "toe", "tongue", "top", "town", "train",
+    "tree", "trip", "trouble", "uncle", "village", "voice",
+    "wall", "war", "water", "way", "weather", "week",
+    "wife", "wind", "window", "winter", "woman", "wood",
+    "word", "world", "yard", "year",
+
+    # ── 基础形容词 ──
+    "afraid", "angry", "bad", "beautiful", "best", "better",
+    "big", "black", "blue", "bored", "boring", "brave",
+    "bright", "broken", "brown", "busy", "cheap", "clean",
+    "clear", "clever", "cold", "cool", "crazy", "cute",
+    "dark", "dead", "dear", "deep", "different", "dirty",
+    "dry", "easy", "empty", "excited", "exciting", "fair",
+    "famous", "far", "fast", "fat", "favorite", "fine",
+    "free", "fresh", "friendly", "full", "funny", "glad",
+    "good", "gray", "great", "green", "happy", "hard",
+    "healthy", "heavy", "high", "honest", "hot", "hungry",
+    "ill", "important", "interesting", "kind", "large",
+    "lazy", "left", "light", "long", "loud", "lovely",
+    "low", "lucky", "mad", "modern", "nervous", "new",
+    "nice", "old", "orange", "poor", "popular", "pretty",
+    "proud", "purple", "quiet", "ready", "red", "rich",
+    "right", "round", "sad", "safe", "serious", "short",
+    "sick", "silly", "simple", "slow", "small", "smart",
+    "soft", "special", "strange", "strong", "stupid",
+    "sure", "sweet", "tall", "terrible", "thick", "thin",
+    "tired", "true", "ugly", "warm", "weak", "wet", "white",
+    "whole", "wide", "wild", "wise", "wonderful", "wrong",
+    "yellow", "young",
+
+    # ── 数字 & 时间 ──
+    "zero", "one", "two", "three", "four", "five", "six",
+    "seven", "eight", "nine", "ten", "eleven", "twelve",
+    "hundred", "thousand", "million", "billion",
+    "first", "second", "third", "next",
+    "monday", "tuesday", "wednesday", "thursday", "friday",
+    "saturday", "sunday",
+    "january", "february", "march", "april", "may", "june",
+    "july", "august", "september", "october", "november",
+    "december",
+    "spring", "summer", "autumn", "winter",
+    "second", "minute", "hour", "day", "week", "month", "year",
+
+    # ── 颜色 ──
+    "red", "blue", "green", "yellow", "black", "white",
+    "orange", "purple", "pink", "brown", "gray", "grey",
+
+    # ── 方位 ──
+    "north", "south", "east", "west", "left", "right",
+    "middle", "center", "bottom", "corner",
+
+    # ── 常见缩写 & 感叹 ──
+    "hello", "hi", "please", "sorry", "thank", "thanks",
+    "goodbye", "bye", "yes", "no", "ok", "okay", "oh",
+    "well", "wow",
+}
+# ─────────────────────────────────────────
+
+
+def is_basic_word(word):
+    """判断一个词是否为基础词（高中及以下水平）"""
+    return word.lower() in BASIC_WORDS
+
 
 def parse_vocab_md():
     """解析词汇 md，返回 {word: meaning}"""
@@ -71,8 +268,21 @@ def parse_vocab_md():
 def load_tracker():
     if TRACKER_JSON.exists():
         with open(TRACKER_JSON) as f:
-            return json.load(f)
-    return {"words": {}, "meta": {"total_sessions": 0, "total_words_used": 0, "last_updated": None}}
+            data = json.load(f)
+            # 确保 meta 中有 grammar_errors 字段
+            if "grammar_errors" not in data["meta"]:
+                data["meta"]["grammar_errors"] = {}
+            return data
+    return {
+        "words": {},
+        "meta": {
+            "total_sessions": 0,
+            "total_words_used": 0,
+            "last_updated": None,
+            "grammar_errors": {},
+            "session_errors": [],
+        }
+    }
 
 
 def save_tracker(tracker):
@@ -83,12 +293,17 @@ def save_tracker(tracker):
 
 
 def sync_vocab(tracker, all_words):
-    synced = 0
+    """同步词汇 md → tracker，新词自动标记为基础词或 new"""
+    synced, auto_mastered = 0, 0
     for w in all_words:
         if w not in tracker["words"]:
-            tracker["words"][w] = {"state": "new", "used": 0, "meaning": all_words[w]}
+            if is_basic_word(w):
+                tracker["words"][w] = {"state": "mastered", "used": 0, "meaning": all_words[w]}
+                auto_mastered += 1
+            else:
+                tracker["words"][w] = {"state": "new", "used": 0, "meaning": all_words[w]}
             synced += 1
-    return synced
+    return synced, auto_mastered
 
 
 def dedup_pool(existing_pool):
@@ -152,26 +367,37 @@ def pick_words(tracker, all_words, limit=PICK_LIMIT):
 
 
 def build_blackboard(picked, tracker):
-    """
-    生成彩色词汇黑板内容。
-    颜色按单词当前 tracker 状态决定——这样 mark 后再 pick 就能看到升级效果。
-    """
-    # 按当前 tracker 状态分组（不是选取时的状态，而是最新状态）
     groups = {"new": [], "seen": [], "practicing": [], "mastered": []}
     for p in picked:
         st = tracker["words"].get(p["word"], {}).get("state", "new")
         groups[st].append(p)
 
     lines = []
-    # 标题栏
     session = tracker["meta"]["total_sessions"]
-    total_used = tracker["meta"]["total_words_used"]
 
-    # 统计 mastered 总数
+    # 统计
     mastered_total = sum(1 for info in tracker["words"].values() if info.get("state") == "mastered")
+    basic_count = sum(1 for w in tracker["words"] if is_basic_word(w))
 
     lines.append(f"🇬🇧  Today's Sparring Words · Session #{session}")
     lines.append("─" * 42)
+
+    # ── 语法弱点提醒 ──
+    grammar = tracker["meta"].get("grammar_errors", {})
+    session_errors = tracker["meta"].get("session_errors", [])
+    if session_errors:
+        recent = session_errors[-3:]  # 最近 3 次 session 的错误
+        tag_counts = {}
+        for entry in recent:
+            for tag in entry.get("tags", []):
+                tag_counts[tag] = tag_counts.get(tag, 0) + 1
+        if tag_counts:
+            top_tags = sorted(tag_counts.items(), key=lambda x: -x[1])[:3]
+            lines.append("🎯 Focus: " + "  |  ".join(
+                f"{GRAMMAR_TAGS.get(t, t)} (×{c})" for t, c in top_tags
+            ))
+            lines.append("─" * 42)
+
     lines.append("")
 
     state_order = ["new", "seen", "practicing", "mastered"]
@@ -183,31 +409,28 @@ def build_blackboard(picked, tracker):
         label_cn = STATE_LABELS_CN[st]
         words_list = [p["word"] for p in groups[st]]
 
-        # 彩色标题行
         lines.append(f"{color}◇ {label} · {label_cn}  ({len(words_list)} words){ANSI_RESET}")
 
-        # 词汇按列排布（每行 4-5 个，用空格对齐）
         max_word_len = max(len(w) for w in words_list) if words_list else 8
         cols = 4 if max_word_len > 10 else 5
         for i in range(0, len(words_list), cols):
             row_words = words_list[i:i+cols]
-            # 每个词用颜色包裹
             colored_row = "  ".join(f"{color}{w:<{max_word_len}}{ANSI_RESET}" for w in row_words)
             lines.append(colored_row)
         lines.append("")
 
     lines.append("─" * 42)
-    pct = f"{mastered_total}/{tracker['meta'].get('total_words', len(tracker['words']))}"
-    lines.append(f"◇ Total: {len(picked)} words  |  Mastered: {pct}  |  {ANSI_RESET}")
+    real_pool = tracker["meta"].get("total_words", len(tracker["words"])) - basic_count
+    real_mastered = mastered_total - basic_count
+    lines.append(f"◇ {len(picked)} words  |  Active mastered: {real_mastered}/{real_pool}"
+                 f"  |  +{basic_count} basic  |  {ANSI_RESET}")
 
     return "\n".join(lines)
 
 
 def push_blackboard(picked, tracker):
-    """生成黑板内容 → 写入文件 → 推到 pane 2"""
     content = build_blackboard(picked, tracker)
     BLACKBOARD_FILE.write_text(content)
-    # 用 tmux 直接推到 pane 2
     subprocess.run(["tmux", "send-keys", "-t", TARGET_PANE, "C-c"], capture_output=True)
     subprocess.run(["tmux", "send-keys", "-t", TARGET_PANE, f"clear && cat {BLACKBOARD_FILE}", "Enter"], capture_output=True)
 
@@ -226,6 +449,21 @@ def cmd_pick(tracker, all_words, limit=PICK_LIMIT, blackboard=False):
         st = tracker["words"].get(p["word"], {}).get("state", "new")
         groups[st].append(p)
 
+    # 语法弱点提示
+    grammar_hint = ""
+    session_errors = tracker["meta"].get("session_errors", [])
+    if session_errors:
+        recent = session_errors[-3:]
+        tag_counts = {}
+        for entry in recent:
+            for tag in entry.get("tags", []):
+                tag_counts[tag] = tag_counts.get(tag, 0) + 1
+        if tag_counts:
+            top = sorted(tag_counts.items(), key=lambda x: -x[1])[:3]
+            grammar_hint = " | ".join(
+                f"{GRAMMAR_TAGS.get(t, t)} (x{c})" for t, c in top
+            )
+
     return {
         "picked": picked,
         "summary": {
@@ -235,6 +473,7 @@ def cmd_pick(tracker, all_words, limit=PICK_LIMIT, blackboard=False):
             "practicing": len(groups["practicing"]),
             "mastered": len(groups.get("mastered", [])),
         },
+        "grammar_focus": grammar_hint or "暂无 — 练起来就会积累喵~",
         "stats": {
             "total_words": len(tracker["words"]),
             "total_sessions": tracker["meta"]["total_sessions"],
@@ -244,17 +483,31 @@ def cmd_pick(tracker, all_words, limit=PICK_LIMIT, blackboard=False):
 
 
 def cmd_init(tracker, all_words):
-    synced = sync_vocab(tracker, all_words)
+    synced, auto = sync_vocab(tracker, all_words)
     save_tracker(tracker)
-    return {"ok": True, "synced": synced, "total": len(tracker["words"])}
+    return {"ok": True, "synced": synced, "auto_mastered_basic": auto, "total": len(tracker["words"])}
 
 
 def cmd_stats(tracker):
     by_state = {"new": 0, "seen": 0, "practicing": 0, "mastered": 0}
-    for info in tracker["words"].values():
+    basic_count = 0
+    for w, info in tracker["words"].items():
         st = info.get("state", "new")
         by_state[st] = by_state.get(st, 0) + 1
-    return {"by_state": by_state, "meta": tracker["meta"]}
+        if is_basic_word(w):
+            basic_count += 1
+
+    real_pool = len(tracker["words"]) - basic_count
+    real_mastered = by_state["mastered"] - basic_count
+
+    return {
+        "by_state": by_state,
+        "basic_auto_mastered": basic_count,
+        "active_pool": real_pool,
+        "active_mastered": real_mastered,
+        "grammar_errors": tracker["meta"].get("grammar_errors", {}),
+        "meta": tracker["meta"],
+    }
 
 
 def cmd_mark(tracker, word, new_state):
@@ -262,6 +515,8 @@ def cmd_mark(tracker, word, new_state):
     for w, info in tracker["words"].items():
         if w.lower() == word_lower:
             old_state = info.get("state", "new")
+            if is_basic_word(w) and new_state != "mastered":
+                return {"ok": False, "error": f"'{w}' is a basic word — cannot demote from mastered"}
             info["state"] = new_state
             save_tracker(tracker)
             return {"ok": True, "word": w, "from": old_state, "to": new_state}
@@ -273,8 +528,60 @@ def cmd_list_words(tracker, state_filter=None):
     for w, info in tracker["words"].items():
         st = info.get("state", "new")
         if state_filter is None or st == state_filter:
+            if is_basic_word(w) and state_filter != "mastered":
+                continue  # 基础词只在对 mastered 过滤时才出现
             words.append({"word": w, "meaning": info.get("meaning", ""), "state": st, "used": info.get("used", 0)})
     return sorted(words, key=lambda x: x["used"], reverse=True)
+
+
+def cmd_grammar_log(tracker, tags):
+    """记录一次 session 的语法错误标签"""
+    if "session_errors" not in tracker["meta"]:
+        tracker["meta"]["session_errors"] = []
+    if "grammar_errors" not in tracker["meta"]:
+        tracker["meta"]["grammar_errors"] = {}
+
+    entry = {
+        "session": tracker["meta"]["total_sessions"],
+        "tags": tags,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+    tracker["meta"]["session_errors"].append(entry)
+
+    # 累计计数
+    for t in tags:
+        tracker["meta"]["grammar_errors"][t] = tracker["meta"]["grammar_errors"].get(t, 0) + 1
+
+    save_tracker(tracker)
+
+    tag_descs = [f"{t}={GRAMMAR_TAGS.get(t, t)}" for t in tags]
+    return {
+        "ok": True,
+        "logged": tag_descs,
+        "total_errors": tracker["meta"]["grammar_errors"],
+        "recent_sessions": len(tracker["meta"]["session_errors"]),
+    }
+
+
+def cmd_grammar_summary(tracker):
+    """输出语法弱点总结"""
+    errors = tracker["meta"].get("grammar_errors", {})
+    session_errors = tracker["meta"].get("session_errors", [])
+
+    if not errors:
+        return {"summary": "No grammar errors recorded yet. Keep sparring! myu~", "details": {}}
+
+    sorted_errors = sorted(errors.items(), key=lambda x: -x[1])
+    details = {GRAMMAR_TAGS.get(t, t): c for t, c in sorted_errors}
+
+    top3 = sorted_errors[:3]
+    focus = " | ".join(f"{GRAMMAR_TAGS.get(t, t)} (x{c})" for t, c in top3)
+
+    return {
+        "summary": f"Top weaknesses: {focus}",
+        "details": details,
+        "total_sessions_with_errors": len(session_errors),
+    }
 
 
 # ── CLI ────────────────────────────────────
@@ -283,11 +590,14 @@ def main():
     if len(sys.argv) < 2:
         print("Usage: word-picker.py <command> [args...]")
         print("  init                     初始化 tracker（首次运行）")
-        print("  pick [N] [--blackboard]  选词（默认 25），--blackboard 推送彩色黑板到 pane 2")
+        print("  pick [N] [--blackboard]  选词，--blackboard 推送彩色黑板到 pane 2")
         print("  stats                    查看统计")
         print("  mark <word> <state>      手动标记（new|seen|practicing|mastered）")
-        print("  list [state]             列出单词（可选状态过滤）")
-        print("  blackboard               仅推最新黑板内容到 pane 2（不重新选词）")
+        print("  list [state]             列出单词（可选状态过滤，不含基础词）")
+        print("  blackboard               仅推最新黑板到 pane 2（不重新选词）")
+        print("  grammar-log <tag,...>    记录语法错误标签")
+        print("  grammar-summary          查看语法弱点总结")
+        print("  basic-count              查看基础词数量")
         sys.exit(1)
 
     cmd = sys.argv[1]
@@ -303,19 +613,17 @@ def main():
         limit = int(args[0]) if args else PICK_LIMIT
         result = cmd_pick(tracker, all_words, limit, blackboard=use_blackboard)
     elif cmd == "blackboard":
-        # 仅推送最新状态的黑板（不重新选词）
         last_session = tracker["meta"].get("total_sessions", 0)
         if last_session == 0:
             print("📭 No session history — run 'pick --blackboard' first")
             sys.exit(0)
-        # 读取上一次 pick 的词汇
         last_words = sorted(
             [{"word": w, "meaning": info.get("meaning", ""), "state": info.get("state", "new"),
               "used": info.get("used", 0)}
              for w, info in tracker["words"].items() if info.get("used", 0) > 0],
             key=lambda x: x["used"],
             reverse=True
-        )[:PICK_LIMIT * 3]  # 取最近使用过的一批
+        )[:PICK_LIMIT * 3]
         if not last_words:
             print("📭 No words found — run 'pick --blackboard' first")
             sys.exit(0)
@@ -332,6 +640,18 @@ def main():
     elif cmd == "list":
         state = sys.argv[2] if len(sys.argv) > 2 else None
         result = cmd_list_words(tracker, state)
+    elif cmd == "grammar-log":
+        if len(sys.argv) < 3:
+            print("Usage: word-picker.py grammar-log tag1,tag2,...")
+            print("Tags:", ", ".join(GRAMMAR_TAGS.keys()))
+            sys.exit(1)
+        tags = [t.strip() for t in sys.argv[2].split(",") if t.strip()]
+        result = cmd_grammar_log(tracker, tags)
+    elif cmd == "grammar-summary":
+        result = cmd_grammar_summary(tracker)
+    elif cmd == "basic-count":
+        count = sum(1 for w in all_words if is_basic_word(w))
+        result = {"basic_words_in_pool": count, "total_pool": len(all_words)}
     else:
         print(f"Unknown command: {cmd}")
         sys.exit(1)
