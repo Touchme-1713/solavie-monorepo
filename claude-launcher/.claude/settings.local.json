@@ -136,7 +136,11 @@
       "Bash(sox /tmp/vier-default-test.wav /tmp/vier-eq-test1.wav treble +4 3k 0.5q)",
       "Bash(python3 /Users/clstmleng/Projects/claude-launcher/hooks/tts-extract.py *)",
       "Bash(python3 /Users/clstmleng/Projects/vier-tts/scripts/tts_synthesize.py *)",
-      "Bash(afplay /tmp/vier-tts-output.wav)"
+      "Bash(afplay /tmp/vier-tts-output.wav)",
+      "Bash(curl -s -X POST --data-binary 'Master~ 薇儿的守护进程启动成功啦喵' http://127.0.0.1:19974/speak)",
+      "Bash(curl -s -X POST --data-binary '这是第二次测试喵，Metal管线已经缓存了应该更快' http://127.0.0.1:19974/speak)",
+      "Bash(curl -s http://127.0.0.1:19974/health)",
+      "Bash(curl -s --max-time 120 -X POST --data-binary 'Master~ 这是一句简短的测试喵' http://127.0.0.1:19974/speak)"
     ]
   },
   "hooks": {
@@ -184,6 +188,11 @@
             "type": "command",
             "command": "bash /Users/clstmleng/Projects/claude-launcher/hooks/archive-conversation.sh",
             "timeout": 60
+          },
+          {
+            "type": "command",
+            "command": "curl -s --max-time 2 http://127.0.0.1:19974/health > /dev/null 2>&1 || (nohup /opt/miniconda3/envs/Solavie/bin/python3 -u /Users/clstmleng/Projects/vier-tts/scripts/tts_daemon.py >> /tmp/vier-tts-daemon.log 2>&1 &)",
+            "timeout": 5
           }
         ]
       }

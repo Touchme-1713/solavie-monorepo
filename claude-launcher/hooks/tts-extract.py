@@ -108,12 +108,38 @@ def get_last_assistant_text(transcript_path: str) -> str | None:
 
 
 def tts_speak(text: str):
-    """后台执行 TTS 合成 + 播放"""
+    """后台执行 TTS 合成 + 播放，优先走 daemon，不可用时回退到直接合成"""
     text = text.strip()
     if not text:
         return
 
     log(f"🎙️ 开始合成 ({len(text)} 字符): {text[:80]}...")
+
+    # ── 尝试 daemon（HTTP） ──
+    try:
+        # curl 子进程 + stdin 管道，fork 环境下更可靠
+        # daemon 合成需 20-25s，timeout 设 120s（fork 子进程不会阻塞 hook 管线）
+        proc = subprocess.run(
+            ["curl", "-s", "--max-time", "120",
+             "-X", "POST", "--data-binary", "@-",
+             "http://127.0.0.1:19974/speak"],
+            input=text.encode("utf-8"),
+            capture_output=True,
+            timeout=130,
+        )
+        if proc.returncode == 0 and proc.stdout:
+            result = json.loads(proc.stdout)
+            if result.get("ok"):
+                log(f"🐇 daemon 合成完成: {result.get('duration', 0)}s")
+                return
+            else:
+                log(f"⚠️ daemon 返回错误: {result.get('error')}, 回退直接合成")
+        else:
+            log(f"🔌 daemon 不可用 (curl rc={proc.returncode}), 回退直接合成")
+    except Exception as e:
+        log(f"🔌 daemon 不可用 ({e}), 回退直接合成")
+
+    # ── 回退：直接调用 tts_synthesize.py ──
     try:
         proc = subprocess.Popen(
             [sys.executable, TTS_SCRIPT, "--no-play", "-o", "/tmp/vier-tts-output.wav"],
@@ -124,22 +150,21 @@ def tts_speak(text: str):
         )
         stdout, stderr = proc.communicate(input=text, timeout=120)
         if proc.returncode != 0:
-            log(f"❌ 合成失败: {stderr[:200]}")
+            log(f"❌ 直接合成失败: {stderr[:200]}")
             return
 
-        # 播放
         subprocess.run(
             ["afplay", "/tmp/vier-tts-output.wav"],
             timeout=60,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-        log("✅ 播放完毕")
+        log("🐢 直接合成 + 播放完毕")
     except subprocess.TimeoutExpired:
         proc.kill()
-        log("⏰ TTS 超时")
+        log("⏰ 直接合成超时")
     except Exception as e:
-        log(f"❌ TTS 异常: {e}")
+        log(f"❌ 直接合成异常: {e}")
 
 
 def main():
