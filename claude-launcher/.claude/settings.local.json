@@ -140,7 +140,10 @@
       "Bash(curl -s -X POST --data-binary 'Master~ 薇儿的守护进程启动成功啦喵' http://127.0.0.1:19974/speak)",
       "Bash(curl -s -X POST --data-binary '这是第二次测试喵，Metal管线已经缓存了应该更快' http://127.0.0.1:19974/speak)",
       "Bash(curl -s http://127.0.0.1:19974/health)",
-      "Bash(curl -s --max-time 120 -X POST --data-binary 'Master~ 这是一句简短的测试喵' http://127.0.0.1:19974/speak)"
+      "Bash(curl -s --max-time 120 -X POST --data-binary 'Master~ 这是一句简短的测试喵' http://127.0.0.1:19974/speak)",
+      "Bash(curl -s --max-time 2 \"http://127.0.0.1:19974/health\")",
+      "Bash(curl -s --max-time 5 \"http://127.0.0.1:19974/health\")",
+      "Bash(curl *)"
     ]
   },
   "hooks": {
@@ -192,7 +195,7 @@
           {
             "type": "command",
             "command": "curl -s --max-time 2 http://127.0.0.1:19974/health > /dev/null 2>&1 || (nohup /opt/miniconda3/envs/Solavie/bin/python3 -u /Users/clstmleng/Projects/vier-tts/scripts/tts_daemon.py >> /tmp/vier-tts-daemon.log 2>&1 &)",
-            "timeout": 5
+            "timeout": 10
           }
         ]
       }

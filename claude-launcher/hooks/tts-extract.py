@@ -107,6 +107,27 @@ def get_last_assistant_text(transcript_path: str) -> str | None:
         return None
 
 
+def ensure_daemon_ready(timeout: float = 10.0) -> bool:
+    """轮询 daemon /health 直到 engine 就绪，超时返回 False"""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            proc = subprocess.run(
+                ["curl", "-s", "--max-time", "2", "http://127.0.0.1:19974/health"],
+                capture_output=True, text=True, timeout=3,
+            )
+            if proc.returncode == 0 and proc.stdout:
+                health = json.loads(proc.stdout)
+                if health.get("engine") == "loaded":
+                    log(f"🐇 daemon 已就绪 (uptime={health.get('uptime', 0):.0f}s)")
+                    return True
+                log(f"⏳ daemon 引擎状态: {health.get('engine')}，等待中...")
+        except Exception:
+            log("⏳ daemon 尚未启动，等待中...")
+        time.sleep(1.0)
+    return False
+
+
 def tts_speak(text: str):
     """后台执行 TTS 合成 + 播放，优先走 daemon，不可用时回退到直接合成"""
     text = text.strip()
@@ -117,6 +138,8 @@ def tts_speak(text: str):
 
     # ── 尝试 daemon（HTTP） ──
     try:
+        if not ensure_daemon_ready(timeout=10.0):
+            raise TimeoutError("daemon 就绪超时")
         # curl 子进程 + stdin 管道，fork 环境下更可靠
         # daemon 合成需 20-25s，timeout 设 120s（fork 子进程不会阻塞 hook 管线）
         proc = subprocess.run(
