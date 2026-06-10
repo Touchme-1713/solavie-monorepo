@@ -96,7 +96,47 @@
       "Bash(chmod +x *)",
       "Skill(update-config)",
       "Bash(echo \"exit=$?\")",
-      "Skill(knowledge-base)"
+      "Skill(knowledge-base)",
+      "Bash([ -d \"data/sessions/$today\" ])",
+      "WebFetch(domain:mtoutiao.xdf.cn)",
+      "WebFetch(domain:m.koolearn.com)",
+      "Bash(python cv *)",
+      "Bash(python3 cv *)",
+      "Bash(cat)",
+      "Bash(/Users/clstmleng/Projects/claude-launcher/dashboard/blackboard.sh show *)",
+      "WebFetch(domain:m.hujiang.com)",
+      "Skill(english-tutor)",
+      "Bash(cmake --version)",
+      "Bash(brew list *)",
+      "Bash(brew install *)",
+      "Bash(kill 78821 78639 78481 78827 78826)",
+      "Bash(HOMEBREW_NO_AUTO_UPDATE=1 brew install cmake libomp)",
+      "Bash(cp -r /Users/clstmleng/Projects/Lunar-Astral-Agents/subsystem/qwen3_tts_lunar/cpp/src /Users/clstmleng/Projects/vier-tts/engine/)",
+      "Bash(cp -r /Users/clstmleng/Projects/Lunar-Astral-Agents/subsystem/qwen3_tts_lunar/cpp/ggml /Users/clstmleng/Projects/vier-tts/engine/)",
+      "Bash(cmake -S ggml -B ggml/build -DGGML_METAL=ON)",
+      "Bash(cmake --build ggml/build -j8)",
+      "Bash(cmake -S . -B build)",
+      "Bash(cmake --build build -j8)",
+      "Bash(otool -L /Users/clstmleng/Projects/vier-tts/engine/build/qwen3tts.0.dylib)",
+      "Bash(file /Users/clstmleng/Projects/vier-tts/models/*)",
+      "Bash(nm /Users/clstmleng/Projects/vier-tts/engine/build/qwen3tts.0.1.0.dylib)",
+      "Bash(ffprobe /Users/clstmleng/Projects/vier-tts/voice/Solavie.wav)",
+      "Bash(afinfo /Users/clstmleng/Projects/vier-tts/voice/Solavie.wav)",
+      "Bash(mediainfo /Users/clstmleng/Projects/vier-tts/voice/Solavie.wav)",
+      "Bash(nm -g /Users/clstmleng/Projects/vier-tts/engine/build/qwen3tts.0.1.0.dylib)",
+      "Bash(nm -gU /Users/clstmleng/Projects/vier-tts/engine/build/qwen3tts.0.1.0.dylib)",
+      "Bash(nm -gU build/qwen3tts.0.1.0.dylib)",
+      "Bash(QWEN3_TTS_USE_COREML=0 QWEN3_TTS_LOW_MEM=1 python3 scripts/extract_embed.py)",
+      "Bash(QWEN3_TTS_LOW_MEM=1 python3 scripts/extract_embed.py)",
+      "Bash(afplay /tmp/vier-first-words.wav)",
+      "Bash(afplay /tmp/vier-tune-__TRACKED_VAR__.wav)",
+      "Bash(afplay /tmp/vier-default-test.wav)",
+      "Bash(afplay /tmp/vier-eq-__TRACKED_VAR__.wav)",
+      "Bash(sox --version)",
+      "Bash(sox /tmp/vier-default-test.wav /tmp/vier-eq-test1.wav treble +4 3k 0.5q)",
+      "Bash(python3 /Users/clstmleng/Projects/claude-launcher/hooks/tts-extract.py *)",
+      "Bash(python3 /Users/clstmleng/Projects/vier-tts/scripts/tts_synthesize.py *)",
+      "Bash(afplay /tmp/vier-tts-output.wav)"
     ]
   },
   "hooks": {
@@ -160,6 +200,11 @@
             "type": "command",
             "command": "bash /Users/clstmleng/Projects/claude-launcher/hooks/archive-conversation.sh",
             "timeout": 90
+          },
+          {
+            "type": "command",
+            "command": "python3 /Users/clstmleng/Projects/claude-launcher/hooks/tts-extract.py",
+            "timeout": 15
           }
         ]
       }
