@@ -143,7 +143,15 @@
       "Bash(curl -s --max-time 120 -X POST --data-binary 'Master~ 这是一句简短的测试喵' http://127.0.0.1:19974/speak)",
       "Bash(curl -s --max-time 2 \"http://127.0.0.1:19974/health\")",
       "Bash(curl -s --max-time 5 \"http://127.0.0.1:19974/health\")",
-      "Bash(curl *)"
+      "Bash(curl *)",
+      "Bash(otool -L /Users/clstmleng/Projects/vier-tts/engine/build/qwen3tts.dylib)",
+      "Bash(nm /Users/clstmleng/Projects/vier-tts/engine/build/qwen3tts.dylib)",
+      "Bash(cmake *)",
+      "Bash(nohup /opt/miniconda3/envs/Solavie/bin/python3 -u /Users/clstmleng/Projects/vier-tts/scripts/tts_daemon.py)",
+      "Bash(echo \"PID=$!\")",
+      "Bash(/opt/miniconda3/envs/Solavie/bin/python3 -c \"import gguf; print\\('gguf available', gguf.__version__\\)\")",
+      "Bash(/opt/miniconda3/envs/Solavie/bin/python3 -c \"import coremltools; print\\('coremltools available', coremltools.__version__\\)\")",
+      "Bash(/opt/miniconda3/envs/Solavie/bin/python3 *)"
     ]
   },
   "hooks": {

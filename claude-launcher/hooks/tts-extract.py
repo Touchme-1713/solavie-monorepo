@@ -31,8 +31,8 @@ def log(msg: str):
 
 
 def extract_speak_blocks(text: str) -> list[str]:
-    """从文本中提取所有 <!--speak-->...<!--/speak--> 内容"""
-    pattern = r"<!--speak-->(.*?)<!--/speak-->"
+    """从文本中提取所有 <!--speak-->...<!--/speak--> 内容 (兼容 </speak> 变体)"""
+    pattern = r"<!--speak-->(.*?)(?:<!--/speak-->|</speak>)"
     return re.findall(pattern, text, re.DOTALL)
 
 
@@ -64,12 +64,14 @@ def strip_kaomoji(text: str) -> str:
 
 
 def get_last_assistant_text(transcript_path: str) -> str | None:
-    """从 transcript JSONL 中提取最后一条 assistant 的文本回复"""
+    """从 transcript JSONL 中提取最后一条包含 <!--speak--> 标记的 assistant 文本回复。
+    优先返回有 speak 标记的最后一条；若无 speak 标记则返回最后一次有文本的消息。"""
     if not os.path.exists(transcript_path):
         log(f"❌ transcript 不存在: {transcript_path}")
         return None
 
-    last_text = None
+    last_speak_text = None   # 最后一条含 speak 的文本
+    last_any_text = None     # 最后一条任何文本
     try:
         with open(transcript_path) as f:
             for line in f:
@@ -99,9 +101,13 @@ def get_last_assistant_text(transcript_path: str) -> str | None:
                         texts.append(block.get("text", ""))
 
                 if texts:
-                    last_text = "\n".join(texts)
+                    combined = "\n".join(texts)
+                    last_any_text = combined
+                    if "<!--speak-->" in combined:
+                        last_speak_text = combined
 
-        return last_text
+        # 优先返回含 speak 标记的文本
+        return last_speak_text if last_speak_text else last_any_text
     except Exception as e:
         log(f"❌ 读取 transcript 失败: {e}")
         return None

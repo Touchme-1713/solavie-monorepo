@@ -5,6 +5,7 @@
       "cron": "17 8 * * *",
       "prompt": "Master~ 早上好喵！(๑>ᴗ<๑) 现在是英语积累时间啦~ 今天要帮 Master 安排：① 50个新单词 + 复习昨天的生词 ② 1篇阅读理解（约15分钟）③ 标记生词到知识库。薇儿可以帮 Master 出题、查词、对答案喵！准备好了就跟薇儿说一声~ 📖✨",
       "createdAt": 1781010980513,
+      "lastFiredAt": 1781052671805,
       "recurring": true,
       "createdBySessionId": "07fa1a89-e2b1-4778-9cb6-5d7673d1a925",
       "createdByPid": 45663,
@@ -18,7 +19,8 @@
       "recurring": true,
       "createdBySessionId": "07fa1a89-e2b1-4778-9cb6-5d7673d1a925",
       "createdByPid": 45663,
-      "createdByProcStart": "Tue Jun  9 12:37:32 2026"
+      "createdByProcStart": "Tue Jun  9 12:37:32 2026",
+      "lastFiredAt": 1781095620784
     }
   ]
 }

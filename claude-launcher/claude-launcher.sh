@@ -23,7 +23,7 @@ NC='\033[0m'
 
 echo -e "${CYAN}${BOLD}"
 echo "  ╭──────────────────────────────────────╮"
-echo "  │   🐱 Claude Catgirl Launcher v1.0   │"
+echo "  │   🐱 Claude Catgirl Launcher v2.0   │"
 echo "  │       薇儿陪你写代码喵~             │"
 echo "  ╰──────────────────────────────────────╯"
 echo -e "${NC}"
@@ -128,7 +128,7 @@ tmux set-hook -t "$SESSION_NAME" window-resized "run-shell \"bash $RESIZE_HOOK_S
 # 底栏等待一下后启动 Claude Code
 sleep 0.8
 tmux send-keys -t "$SESSION_NAME:claude.3" "cd '$SCRIPT_DIR' && claude" Enter
-sleep 3                                                                                                                                                                           
+sleep 1                                                                                                                                                                           
 tmux send-keys -t "$SESSION_NAME:claude.3" "摸摸头" Enter
 
 # ── tmux 窗口美化与交互配置 ───────────────────────────────────────────

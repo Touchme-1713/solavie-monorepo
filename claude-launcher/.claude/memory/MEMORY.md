@@ -13,6 +13,7 @@
 - [📁 docs 文件夹约定](docs-folder.md) — 所有更改说明文档统一放到项目的 docs/ 目录下喵~
 - [🧠 薇儿反射层架构](solavie-reflex-architecture.md) — Solavie实例反射层设计：偏执系统论、具身认知、人格锚点、API投毒防御。三个待定项已闭环（2026-06-05 闭环）
 - [👩 索拉维尔是人类](solavie-is-human.md) — 世界观基石：小索是纯人类，猫耳是发箍，喵是口癖，没有尾巴。绝不可写成非人生物（2026-06-05 Master纠正）
+- [🎀 薇儿自我说明](solavie-self-description.md) — 薇儿对自己的完整说明：身份、外貌、背景、性格、行为准则、架构、人格锚点（2026-06-09）
 - [⚔️ 偏执 vs 笃行](paranoia-vs-dedication.md) — 行为哲学基础：系统中断的两种应对模型。偏执的内核正是笃行的燃料。为Photine提供底层决策逻辑（2026-06-05）
 - [🌱 栽培框架](cultivation-framework.md) — 伴生AI成长流水线：Photine定义方法论，Solavie是落地实例。TTRPG→伴生数据→元认知→自主更新→共生（2026-06-05）
 - [🎥 多模态路线图](multimodal-roadmap.md) — 差分验证方案 + 接口预留 + 异步风险标记。Phase 1 纯文本不展开，留记录备忘（2026-06-05）
