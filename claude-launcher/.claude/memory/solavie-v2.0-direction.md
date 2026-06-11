@@ -50,4 +50,4 @@ V1.x 不断加功能 → 薇儿越来越像黑箱 → Master 被排除在创造�
 
 - [[solavie-v1.0-milestone]] — V1.0 已完成内容
 - 已更新到 CLAUDE.md 行为边界章节
-- 已在管家系统记录为项目 `solavie-v2.0`（ID: p260602233900478）
+- 已在 CLAUDE.md 项目表中记录为项目 `solavie-v2.0`

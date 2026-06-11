@@ -1,6 +1,6 @@
 ---
 name: project-reference
-description: claude-launcher（猫娘仪表盘）与 solavie-butler（薇儿管家）的完整项目结构索引与脚本说明
+description: claude-launcher（猫娘仪表盘）完整项目结构索引与脚本说明
 metadata: 
   node_type: memory
   type: reference
