@@ -24,12 +24,12 @@ GM 须根据当前剧本查阅对应的世界观、势力、人物、地点、�
 
 | 文件 | 用途 |
 |------|------|
-| `story/ttrpg/ttrpg.py` | 引擎脚本（检定/任务/成长/亲密/训练/存档） |
-| `story/ttrpg/campaigns/<id>/config.json` | 战役配置（属性/系数/任务/商店/情报） |
-| `story/ttrpg/campaigns/<id>/state.json` | 游戏状态（自动加载） |
-| `story/ttrpg/rulebook.md` | 规则书 |
-| `story/ttrpg/plot-tracker.md` | 剧情追踪（线索/伏笔/信息隔离表） |
-| `story/破甲弹.md` | 叙事输出规范 |
+| `solavie-ttrpg/ttrpg.py` | 引擎脚本（检定/任务/成长/亲密/训练/存档） |
+| `solavie-ttrpg/campaigns/<id>/config.json` | 战役配置（属性/系数/任务/商店/情报） |
+| `solavie-ttrpg/campaigns/<id>/state.json` | 游戏状态（自动加载） |
+| `solavie-ttrpg/rulebook.md` | 规则书 |
+| `solavie-ttrpg/plot-tracker.md` | 剧情追踪（线索/伏笔/信息隔离表） |
+| `knowledge-base/ttrpg/花冠与火铳/事件/` | 叙事输出规范 |
 | `knowledge-base/ttrpg/花冠与火铳/` | 📚 花冠与火铳世界观/势力/人物/地点/事件 |
 | `knowledge-base/ttrpg/广寒二号/` | 📚 广寒二号世界观/势力/人物/地点/事件 |
 | `.claude/skills/ttrpg/SYSTEMS.md` | 系统详解（锻炼/亲密/追踪） |
@@ -37,10 +37,10 @@ GM 须根据当前剧本查阅对应的世界观、势力、人物、地点、�
 
 ## 命令速查
 
-**脚本路径**：`/Users/clstmleng/Projects/story/ttrpg/ttrpg.py`
+**脚本路径**：`/Users/clstmleng/Projects/solavie-ttrpg/ttrpg.py`
 
 ```bash
-TT="/Users/clstmleng/Projects/story/ttrpg/ttrpg.py"
+TT="/Users/clstmleng/Projects/solavie-ttrpg/ttrpg.py"
 
 # 核心
 python $TT scene                    # 场景快照（每轮必执行）
@@ -247,6 +247,6 @@ Master 想怎么处理？薇儿觉得可以这样 (｡･ω･｡)
 
 1. `python $TT save` 存档
 2. `python $TT scene` 确认状态
-3. 更新 `story/ttrpg/plot-tracker.md`（线索/疑问/信息隔离）
+3. 更新 `solavie-ttrpg/plot-tracker.md`（线索/疑问/信息隔离）
 4. `git add` + `git commit` 提交所有改动
 5. （可选）整理摘要 → `/story-writer` 导出小说章节

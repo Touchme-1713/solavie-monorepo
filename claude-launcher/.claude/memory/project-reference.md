@@ -11,14 +11,13 @@ metadata:
 
 ## 一、项目总览
 
-Master 在 `/Users/clstmleng/Projects/` 下维护两个关联项目：
+Master 在 `/Users/clstmleng/Projects/` 下维护 claude-launcher 项目及其关联子系统：
 
 | 项目 | 路径 | 用途 |
 |------|------|------|
 | 🐱 claude-launcher | `.../claude-launcher/` | tmux 猫娘仪表盘 — 左栏像素动画 + 右栏系统监控 + 底栏 Claude Code |
-| 🎀 solavie-butler | `.../solavie-butler/` | 薇儿管家伴生工具 — 离线灵感捕获 + 提醒管理 + 日志记录 + 项目追踪 |
 
-**关系**：solavie-butler 是 claude-launcher 的**扩展层**，提供 Claude 离线时的数据入口。Claude 会话中通过 memory + skills + shell 命令操作两个系统的数据。
+> 其余子系统（ssh-warden, claude-local-proxy, knowledge-base, solavie-ttrpg 等）均为独立 git 仓库，各有自己的 README 和文档。
 
 ---
 
@@ -192,7 +191,6 @@ claude-launcher/
 | Skill | 触发方式 | 功能 |
 |-------|---------|------|
 | 🐱 catgirl-config | `/catgirl-config` | 查看/修改仪表盘配置，切换预设，重启 |
-| 💡 capture | `/capture` | 记录灵感到 cv 管家系统 |
 | 📖 story-writer | `/story-writer` | 通过 DeepSeek API 写小说 |
 | /catgirl | 命令 `/catgirl` | 快捷操作仪表盘（status/list/anim/width/bars/preset/restart/check） |
 
@@ -207,199 +205,68 @@ claude-launcher/
 
 ---
 
-## 三、🎀 solavie-butler —— 薇儿管家系统
+## 三、🔀 claude-local-proxy —— 本地 API 代理
 
-### 3.1 项目结构
-
-```
-solavie-butler/
-├── cv              # 🎯 主程序（Python 3，单文件，可执行）
-├── data/           # 💾 数据目录
-│   ├── vault.json      # 💡 灵感金库
-│   ├── reminders.json  # ⏰ 提醒队列（支持三类 + 项目关联）
-│   ├── journal.json    # 📓 日常日志
-│   ├── projects.json   # 🚀 项目野心追踪
-│   ├── summary.json    # 📋 摘要（供 Claude 读取，~200 tokens）
-│   ├── config.json     # ⚙️ 配置（notify_cmd）
-│   ├── projects/       # 📂 三大项目文件目录
-│   │   ├── solavie-upgrade.md  # 🎀 薇儿升级
-│   │   ├── wuce-affairs.md     # 🏢 武测事务
-│   │   └── new-projects.md     # 🚀 新项目规划
-│   ├── check.log       # launchd 检查日志
-│   └── check.err       # launchd 错误日志
-```
-
-### 3.2 cv 命令参考
-
-**灵感类**：
-```
-cv idea <描述>               记录灵感（支持 #tag）
-cv idea ls [--tag <标签>]    查看灵感列表（可按标签筛选）
-cv idea rm <id>              删除灵感
-```
-
-**提醒类（三类提醒）**：
-```
-cv remind <内容> [时间] [选项]    设置提醒（类型自动推断）
-cv remind ls                       分组查看（定期/临期/挂起）
-cv remind done <id>                标记完成
-cv remind rm <id>                  删除提醒
-```
-**类型自动推断规则**：
-- 有 `+30m` / `2026-06-01` 等时间 → **⏰ 临期事件**（限时 ddl）
-- 有 `weekly@tue 10:00` 等周期 → **🔁 定期事件**（规律任务，自动续期）
-- 无时间参数 → **💤 挂起事件**（暂时不做但不能忘）
-
-**时间格式**：
-- `+30m` / `+2h` / `+1d` — 相对时间
-- `2026-06-01` / `2026-06-01 15:30` — 绝对日期
-- `weekly@tue 10:00` — 每周二10点（`mon/tue/wed/thu/fri/sat/sun`）
-- `daily@09:00` — 每天9点
-- `monthly@1 09:00` — 每月1日9点
-
-**选项**：
-- `--project <solavie|wuce|newproject>` — 关联到大项（自动归类到对应 .md 文件）
-- `--priority <high|medium|low>` — 优先级（临期有效，高优显示 🔴）
-- 文本前缀 `[solavie]` / `[wuce]` / `[newproject]` 也可自动识别项目
-
-**定期事件生命周期**：到期弹窗 → 自动计算下次时间 → 重置通知状态（用户可 `cv remind done` 永久停止）
-
-**日志类**：`cv log <内容>`
-
-**项目类**：
-```
-cv project <名称> <描述>     记录项目野心
-cv project ls                查看项目清单
-cv project rm <id>           删除项目
-```
-
-**每日概览**：`cv today` —— 按类型分组显示今日事件
-
-**摘要**：`cv summary` —— 更新并显示摘要
-
-**检查到期提醒**：`cv check` —— 供 launchd 调用，到期发 macOS 通知 + 定期续期
-
-**启动 launchd**：`cv bootstrap` —— 安装定时服务
-
-### 3.3 数据文件格式
-
-**vault.json**（灵感金库）：
-```json
-{"ideas": [{"id": "v260531181401123", "text": "描述", "tags": ["ai"], "created_at": "...", "status": "active"}]}
-```
-
-**reminders.json**（提醒队列，三类+项目关联）：
-```json
-{"reminders": [
-  {"id": "r...", "text": "学习英语", "type": "periodic",
-   "project": "solavie", "priority": "medium",
-   "schedule": "weekly@tue 10:00", "due_at": "2026-06-02T10:00:00",
-   "notified": false, "done": false, "created_at": "..."},
-  {"id": "r...", "text": "交报告", "type": "due",
-   "project": "wuce", "priority": "high",
-   "due_at": "2026-06-15T09:00:00",
-   "notified": false, "done": false, "created_at": "..."},
-  {"id": "r...", "text": "加语音", "type": "pending",
-   "project": "solavie", "priority": "medium",
-   "due_at": "",
-   "notified": false, "done": false, "created_at": "..."}
-]}
-```
-
-**summary.json**（摘要，Claude 每会话自动读取）：
-```json
-{"updated_at": "...", "pending_reminders": 2, "overdue_reminders": 0, "new_ideas_last_7d": 3, "total_active_ideas": 10, "active_projects": 2, "digest": "2条待办 · 本周3个新灵感"}
-```
-
-### 3.4 launchd 后台服务
-
-- **Label**: `com.solavie.butler`
-- **位置**: `~/Library/LaunchAgents/com.solavie.butler.plist`
-- **间隔**: 每 60 秒运行一次 `cv check`
-- **到期行为**: 发送 macOS 通知中心弹窗（osascript）
-- **安装**: `cv bootstrap`（自动创建并加载 plist）
-- **日志**: `data/check.log` / `data/check.err`
-
-### 3.5 ID 生成规则
-
-格式：`{前缀}{年月日时分秒}{3位随机数}`
-- 灵感: `v260531181401123`
-- 提醒: `r260531181401456`
-- 日志: `j260531181401789`
-- 项目: `p260531181401012`
+（详见 [[claude-local-proxy]] 记忆文件）
 
 ---
 
-## 四、🤖 Claude 集成层
+## 四、🔐 ssh-warden —— 远程服务器管理
 
-### 4.1 记忆文件（Memory）
+（详见 [[ssh-warden]] 记忆文件）
+
+---
+
+## 五、🤖 Claude 集成层
+
+## 五、🤖 Claude 集成层
+
+### 5.1 记忆文件（Memory）
 
 位置：`/Users/clstmleng/.claude/projects/-Users-clstmleng-Projects/memory/`
 
 | 文件 | 用途 |
 |------|------|
-| `butler-system.md` | 薇儿管家系统的数据位置、命令引用、Claude 集成约定 |
 | `self-check-mode.md` | 自检模式触发行为：cd 到项目根目录，展示本索引 |
 | `project-reference.md` | **本文件** — 完整项目索引与脚本说明 |
 
-### 4.2 CLAUDE.md 中的薇儿行为（claude-launcher/CLAUDE.md）
+### 5.2 CLAUDE.md 中的薇儿行为（claude-launcher/CLAUDE.md）
 
 关键条款：
-- 每会话自动读取 `data/summary.json` 问好（~200 tokens）
-- 绝不自动读取 vault/reminders 等大文件（懒加载）
-- 操作后调用 `./cv summary` 刷新摘要
-- "记下来" → 调用 capture skill 或直接 `./cv idea <text>`
 - 永远不直接修改文件，展示 diff 等待确认
+- 读取分析文件、理解架构、找出问题
+- 提交 Master 做出的改动（git add + commit + push）
 
-### 4.3 全局设置
+### 5.3 全局设置
 
 **settings.json**（全局）：`/Users/clstmleng/.claude/settings.json`
 - DeepSeek 代理配置（ANTHROPIC_BASE_URL）
 - `additionalDirectories` 包含 `/Users/clstmleng/Projects`
 - 主题 dark，语言 chinese
 
-**settings.local.json**（局部）：`/Users/clstmleng/.claude/settings.local.json`
-- 权限白名单包括 `Bash(*solavie-butler/cv*)`
-
-**PATH 配置**（在 `~/.zshrc` 中）：
-```bash
-PATH="$PATH:/Users/clstmleng/Projects/solavie-butler"
-```
+**settings.local.json**（局部）：`/Users/clstmleng/Projects/claude-launcher/.claude/settings.local.json`
+- 权限白名单管理、hooks 配置等
 
 ---
 
-## 五、🚀 启动与使用总览
+## 六、🚀 启动与使用总览
 
 ### 启动猫娘仪表盘
 ```bash
 cd ~/Projects/claude-launcher && ./claude-launcher.sh
 ```
 
-### 离线记灵感
-```bash
-cv idea "好点子 #tag"
-```
-
-### 设提醒
-```bash
-cv remind "做某事" +30m
-```
-
 ### 在 Claude 会话中
-- 薇儿记下来：XXX" → 自动捕获灵感
-- "今天咋样喵" → 展示 `cv today`
-- "有什么待办" → 展示 `cv remind ls`
 - "自检模式" → 展示本索引文档
+- 使用技能系统：`/ttrpg`, `/story-writer`, `/knowledge-base`, `/math-tutor`, `/english-tutor` 等
 
 ---
 
-## 六、⚠️ 常见排错
+## 七、⚠️ 常见排错
 
 | 问题 | 排查 |
 |------|------|
 | 仪表盘不启动 | `brew list tmux` 检查依赖，`which bash` 检查 bash 路径 |
 | 猫娘不切换状态 | `cat /tmp/claude-catgirl-state` 检查信号文件 |
 | 提示缺少权限 | 检查 `.claude/settings.local.json` 的 allow 列表 |
-| cv 找不到命令 | `source ~/.zshrc` 刷新 PATH，或使用全路径 |
-| launchd 不工作 | `launchctl list \| grep solavie` 检查状态 |
 | Token 不显示 | 检查是否有活跃的 Claude session JSONL 文件 |

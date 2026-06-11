@@ -1,9 +1,7 @@
 - [💼 Master 基本信息](master-context.md) — Master 在深圳·武测公司上班，老板武大毕业
 - [🔐 ssh-warden](ssh-warden.md) — SSH 远程服务器管家，登记/密钥/连接/执行全流程管理
 - [腾讯云龙虾 🦞](tencent-cloud-lobster.md) — ubuntu@134.175.196.135:22，由 ssh-warden 管理
-- [自检模式](self-check-mode.md) — Master 说"自检模式"时：cd 到项目根目录 → 展示完整项目索引 → 检查管家状态 → 待命
-- [薇儿管家系统](butler-system.md) — cv 伴生工具的数据位置、命令用法、Claude 集成约定
-- [项目完整索引](project-reference.md) — claude-launcher + solavie-butler 两项目完整结构、脚本说明、排错指南
+- [自检模式](self-check-mode.md) — Master 说"自检模式"时：cd 到项目根目录 → 展示完整项目索引 → 待命
 - [pane1 布局](pane1-layout.md) — 监控窗格的行列布局、widget 对照表、格式参数喵~
 - [Solavie V1.0 里程碑](solavie-v1.0-milestone.md) — V1.0 正式落地，布局定型，下一阶段基础功能深化喵~
 - [Solavie V2.0 方向](solavie-v2.0-direction.md) — V2.0 核心技术方向：解决长对话中行为准则遵守问题
@@ -22,3 +20,4 @@
 - [🔒 中间件安全向量](middleware-security-vector.md) — 约束层作为新型攻击向量的安全备忘录（2026-06-06）
 - [🔮 Photine 两轮架构](photine-two-round-architecture.md) — Photine 元认知层执行架构：两轮固定pipeline + 本地模型反射评论员（2026-06-06）
 - [🔀 本地代理](claude-local-proxy.md) — 本地 API 代理服务：请求拦截记录、多服务商切换、session 数据结构（2026-06-07）
+- [🔄 CLI/IDE 角色重新划分](cli-role-redefinition.md) — Master 重新定义分工：IDE copilot 写代码，CLI 归档对话。新范式：Master 验证路径→薇儿按规划执行（2026-06-11 TTS复盘）

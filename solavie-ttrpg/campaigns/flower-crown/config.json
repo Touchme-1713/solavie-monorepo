@@ -1,0 +1,142 @@
+{
+  "_meta": {
+    "name": "花冠与火铳",
+    "id": "flower-crown",
+    "version": "1.0",
+    "description": "维迪港贫民区，塔其米与索拉维尔的冒险故事"
+  },
+
+  "scene": {
+    "location": "维迪港·贫民区·塔其米医馆",
+    "starting_turn": 0
+  },
+
+  "character": {
+    "hp": 12,
+    "max_hp": 12,
+    "ac": 11,
+    "money": 25,
+    "attributes": {
+      "STR": {"name": "力量", "emoji": "💪", "value": 10, "mod": 0},
+      "DEX": {"name": "敏捷", "emoji": "🎯", "value": 13, "mod": 1},
+      "CON": {"name": "体质", "emoji": "❤️", "value": 12, "mod": 1},
+      "INT": {"name": "智力", "emoji": "🧠", "value": 17, "mod": 3},
+      "WIS": {"name": "感知", "emoji": "👁️", "value": 16, "mod": 3},
+      "CHA": {"name": "魅力", "emoji": "💬", "value": 14, "mod": 2}
+    },
+    "default_inventory": {
+      "手术器械套装": 1,
+      "外伤药膏": 3,
+      "柳树皮退热药": 3
+    },
+    "default_relationships": {
+      "特里娜": {"trust": 45, "note": "Il Pavone Bianco 女掌柜"},
+      "阿根": {"trust": 60, "note": "码头管事"}
+    }
+  },
+
+  "coefficients": {
+    "SHOOT": {"name": "射击", "emoji": "🔫", "value": 1.2, "max": 2.0, "attr": "DEX"},
+    "STLTH": {"name": "潜行", "emoji": "🥷", "value": 1.1, "max": 1.8, "attr": "DEX"},
+    "PERCP": {"name": "察觉", "emoji": "👁️", "value": 1.0, "max": 1.6, "attr": "WIS"},
+    "NURSE": {"name": "护理", "emoji": "💊", "value": 0.8, "max": 1.5, "attr": "INT"},
+    "TALK":  {"name": "交涉", "emoji": "💬", "value": 0.5, "max": 1.2, "attr": "CHA"},
+    "BOND":  {"name": "信赖", "emoji": "❤️", "value": 0.7, "max": 1.5, "attr": "CHA"}
+  },
+
+  "companion": {
+    "name": "索拉维尔",
+    "loyalty": 75,
+    "mood": "平常",
+    "mood_mod": 0.0
+  },
+
+  "quests": {
+    "pool": [
+      {"id":"q001","title":"老船长的烂牙","type":"🏥医疗","desc":"退休老船长牙痛多日，半边脸都肿了，需要拔牙和清创。","dc":10,"coef":"NURSE","money":8,"intel":1,"growth":0.05},
+      {"id":"q002","title":"码头仓库的贼","type":"🔍侦查","desc":"码头仓库频繁失窃，管事怀疑是内鬼。需要夜间蹲守抓现行。","dc":13,"coef":"STLTH","money":15,"intel":2,"growth":0.05},
+      {"id":"q003","title":"发烧的婴儿","type":"🏥医疗","desc":"贫民区一个三个月大的婴儿高烧不退，母亲已经守了两天两夜。","dc":12,"coef":"NURSE","money":3,"intel":1,"growth":0.05},
+      {"id":"q004","title":"可疑的外地布商","type":"🔍侦查","desc":"一个外地布商在维迪港住了三周，特里娜怀疑他是大公的探子。需要潜入他的住处找到证据。","dc":15,"coef":"STLTH","money":25,"intel":3,"growth":0.08},
+      {"id":"q005","title":"护送药材车队","type":"⚔️战斗","desc":"一批珍贵药材需要从码头护送到城内药铺。最近郊外有野狗群出没。","dc":11,"coef":"SHOOT","money":12,"intel":2,"growth":0.05},
+      {"id":"q006","title":"酒馆斗殴调解","type":"🗣️交涉","desc":"码头酒馆里两伙工人因为工钱纠纷打了起来，需要有人出面调解。","dc":9,"coef":"TALK","money":6,"intel":1,"growth":0.04},
+      {"id":"q007","title":"教索拉维尔认药草","type":"💕陪伴","desc":"索拉维尔想学认草药。带她去郊外采集并教她分辨药草。","dc":7,"coef":"BOND","money":0,"intel":1,"growth":0.10},
+      {"id":"q008","title":"猎杀野狗头领","type":"⚔️战斗","desc":"郊外野狗群越来越猖獗。猎杀头领可以驱散狗群，皮毛还能卖钱。","dc":14,"coef":"SHOOT","money":20,"intel":2,"growth":0.08},
+      {"id":"q009","title":"摸清商会代表底细","type":"🗣️交涉","desc":"特里娜想知道新来的商会代表是什么来头。去酒馆和他喝一杯，套他的话。","dc":12,"coef":"TALK","money":18,"intel":3,"growth":0.05},
+      {"id":"q010","title":"给索拉维尔挑头饰","type":"💕陪伴","desc":"索拉维尔的头发越来越长了。带她去特里娜店里挑头饰。","dc":6,"coef":"BOND","money":0,"intel":1,"growth":0.10},
+      {"id":"q011","title":"北码头走私仓库","type":"🔍侦查","desc":"有传闻说北码头第五号仓库里藏了一批走私的火药。特里娜想确认真假。","dc":16,"coef":"STLTH","money":30,"intel":4,"growth":0.08},
+      {"id":"q012","title":"难产急救","type":"🏥医疗","desc":"码头工人的妻子难产。需要立即手术——但条件前所未有的恶劣。","dc":16,"coef":"NURSE","money":5,"intel":2,"growth":0.08}
+    ]
+  },
+
+  "shop": {
+    "items": [
+      {"id":"s1","name":"外伤药膏（3次）","price":5,"type":"equip","effect":"恢复1d4 HP"},
+      {"id":"s2","name":"柳树皮退热药（3次）","price":3,"type":"equip","effect":"治疗发热/感染"},
+      {"id":"s3","name":"乙醚麻醉剂","price":15,"type":"equip","effect":"重大手术DC-2"},
+      {"id":"s4","name":"皮甲背心","price":20,"type":"equip","effect":"AC+2"},
+      {"id":"s5","name":"黑火药+弹丸（10发）","price":5,"type":"equip","effect":"弹药补给"},
+      {"id":"s6","name":"潜行斗篷","price":15,"type":"solavie","effect":"STLTH+0.1"},
+      {"id":"s7","name":"急救包","price":8,"type":"solavie","effect":"NURSE+0.05"},
+      {"id":"g1","name":"蕾丝发带","price":3,"type":"gift","effect":"心情小幅提升"},
+      {"id":"g2","name":"香草皂","price":5,"type":"gift","effect":"心情中等提升"},
+      {"id":"g3","name":"新围裙","price":8,"type":"gift","effect":"心情大幅提升"},
+      {"id":"g4","name":"银质小镜子","price":12,"type":"gift","effect":"BOND+0.05"},
+      {"id":"g5","name":"草药图鉴（带插图）","price":15,"type":"gift","effect":"BOND+0.05,NURSE+0.03"}
+    ]
+  },
+
+  "intel": {
+    "tiers": [
+      {"points": 0,   "level": 0, "name": "Lv.0 一无所知", "desc": "只知道她来自奴隶市场，银发紫瞳，从不摘下铃铛项圈"},
+      {"points": 10,  "level": 1, "name": "Lv.1 母亲的影子", "desc": "她母亲曾是北方某贵族的宠妾，被赶出庄园后流落街头"},
+      {"points": 25,  "level": 2, "name": "Lv.2 贵族之名", "desc": "那位贵族——塞维鲁伯爵，布兰卡德大公的远亲"},
+      {"points": 45,  "level": 3, "name": "Lv.3 窑子里的童年", "desc": "她在窑子里长大，母亲死于肺病，被转卖多次"},
+      {"points": 70,  "level": 4, "name": "Lv.4 异常体质", "desc": "她的异常恢复力与枪械天赋——可能不是纯血人类"},
+      {"points": 100, "level": 5, "name": "Lv.5 血脉真相", "desc": "她是塞维鲁伯爵的私生女。伯爵在找她——不是认亲，是灭口"}
+    ]
+  },
+
+  "training": {
+    "scenarios": [
+      {"scene": "🏥 诊所接诊", "main": "TALK", "sub": ["PERCP", "NURSE"], "example": "前台接待、分诊、问病史"},
+      {"scene": "🎯 射击训练", "main": "SHOOT", "sub": ["PERCP"], "example": "郊外打靶、移动目标练习"},
+      {"scene": "🥷 潜行练习", "main": "STLTH", "sub": ["PERCP"], "example": "夜间追踪、无声移动"},
+      {"scene": "🌿 药草研学", "main": "NURSE", "sub": ["BOND"], "example": "研读图鉴、天井种药、配药"},
+      {"scene": "💕 陪伴时光", "main": "BOND", "sub": ["TALK"], "example": "逛街、送礼物、一起做饭"},
+      {"scene": "🗣️ 社交实战", "main": "TALK", "sub": ["BOND"], "example": "集市采买、讨价还价、跟NPC聊天"}
+    ],
+    "growth_table": {
+      "critfail": {"lo": 0.05, "hi": 0.08, "main_pct": 0.33},
+      "fail":     {"lo": 0.08, "hi": 0.12, "main_pct": 0.60},
+      "partial":  {"lo": 0.12, "hi": 0.18, "main_pct": 0.60},
+      "success":  {"lo": 0.18, "hi": 0.25, "main_pct": 0.60},
+      "great":    {"lo": 0.25, "hi": 0.35, "main_pct": 0.50},
+      "legend":   {"lo": 0.35, "hi": 0.50, "main_pct": 0.50}
+    }
+  },
+
+  "dc_hints": {
+    "easy":    ["这种小事，你随便走一趟就办了。", "不费什么劲，就当散个步。", "轻松活儿，你的人闭着眼睛都能干。"],
+    "medium":  ["最近那边不太平，你最好带齐家伙。", "有点棘手，但对你来说不算什么。", "需要点真本事——不过你有。"],
+    "hard":    ["这事不简单，我本来想找更老练的人...", "说实话风险不小，你考虑清楚。", "我不随便给人这个活儿——你懂我的意思。"]
+  },
+
+  "intimacy": {
+    "directions": {
+      "father_daughter": "父女（守护不越界）",
+      "lovers": "伴侣（身心接近）",
+      "siblings": "兄妹（分享不逾矩）",
+      "transitional": "过渡态（身体近但心远）"
+    }
+  },
+
+  "settlement": {
+    "rewards": {
+      "fail":    {"mult": 0.0, "growth_mult": -1.0},
+      "partial": {"mult": 0.5, "growth_mult": 0.6},
+      "success": {"mult": 1.0, "growth_mult": 1.0},
+      "great":   {"mult": 2.0, "growth_mult": 1.6},
+      "legend":  {"mult": 4.0, "growth_mult": 2.0}
+    }
+  }
+}
