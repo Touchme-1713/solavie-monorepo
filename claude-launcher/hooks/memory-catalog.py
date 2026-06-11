@@ -7,25 +7,21 @@ from pathlib import Path
 MEMORY_DIR = Path("/Users/clstmleng/.claude/projects/-Users-clstmleng-Projects/memory")
 
 KNOWN_COMMANDS = [
-    ("cv", "薇儿管家 CLI — 灵感捕获、提醒、日志", "solavie-butler"),
     ("warden.sh", "SSH 远程管家 — 登记/连接/执行", "ssh-warden"),
     ("build_index.py", "知识库向量索引重建", "knowledge-base/scripts"),
     ("search.py", "知识库语义搜索 (--source ttrpg/memory)", "knowledge-base/scripts"),
     ("proxy.sh", "本地 API 代理启动/停止/状态", "claude-local-proxy"),
     ("proxy_tray.py", "本地代理 macOS 菜单栏托盘", "claude-local-proxy"),
-    ("story.py", "花冠与火铳小说生成器", "story"),
     ("config-manager.sh", "猫娘仪表盘配置管理", ".claude/skills/catgirl-config"),
 ]
 
 SUBSYSTEMS = [
     ("claude-launcher", "🎀 主控面板"),
-    ("solavie-butler", "🧹 cv 管家"),
     ("ssh-warden", "🔐 SSH 管家"),
     ("claude-local-proxy", "🔀 本地代理"),
     ("knowledge-base", "📚 知识库 (LanceDB)"),
-    ("story", "📖 小说生成"),
-    ("solavie-pixel-manager", "🖼️ 像素管理"),
     ("solavie-ttrpg", "🎲 TTRPG 引擎"),
+    ("solavie-pixel-manager", "🖼️ 像素管理"),
 ]
 
 ICON_MAP = {"project": "📐", "reference": "📖", "user": "👤", "feedback": "💬"}
