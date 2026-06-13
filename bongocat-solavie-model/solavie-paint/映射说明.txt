@@ -1,0 +1,58 @@
+# Bunny 按键映射表
+# 
+# hand/ 文件夹 (手型动作)：
+#   0.png ~ 14.png  共15张
+#
+# keyboard/ 文件夹 (键盘高光)：
+#   0.png ~ 14.png  共15张
+#
+# 格式：BongoCat键名 = hand/X.png + keyboard/Y.png
+#       或者单独 hand/X.png 或 keyboard/Y.png
+# 
+# ============================================================
+
+# === 当前 BongoCat left-keys/ 可用的键名（可用的按键文件名前缀）===
+#
+# 字母区：
+#   KeyQ, KeyW, KeyE, KeyR, KeyT, KeyY, KeyU, KeyI, KeyO, KeyP
+#   KeyA, KeyS, KeyD, KeyF, KeyG, KeyH, KeyJ, KeyK, KeyL
+#   KeyZ, KeyX, KeyC, KeyV, KeyB, KeyN, KeyM
+#
+# 数字区：
+#   Num0, Num1, Num2, Num3, Num4, Num5, Num6, Num7, Num8, Num9
+#
+# 功能键：
+#   Space, Return, Tab, Escape, Backspace, Delete
+#   Shift, ShiftLeft, ShiftRight
+#   Control, ControlLeft, ControlRight
+#   Alt, AltGr, Meta, Fn
+#   CapsLock, BackQuote, Slash
+#   UpArrow, DownArrow, LeftArrow, RightArrow
+
+# ============================================================
+# 当前自动映射（请手动修改）：
+#
+# Num1  = hand/0.png + keyboard/0.png
+# Num2  = hand/1.png + keyboard/1.png
+# Num3  = hand/2.png + keyboard/2.png
+# Num4  = hand/3.png + keyboard/3.png
+# Num5  = hand/4.png + keyboard/4.png
+# Num6  = hand/5.png + keyboard/5.png   
+# Num7  = hand/6.png + keyboard/6.png
+#
+# KeyQ  = hand/7.png + keyboard/7.png
+# KeyW  = hand/14.png + keyboard/14.png
+# KeyE  = hand/8.png + keyboard/8.png
+# KeyR  = hand/9.png + keyboard/9.png
+# KeyA  = hand/11.png + keyboard/11.png
+# KeyS  = hand/13.png + keyboard/13.png
+# KeyD  = hand/12.png + keyboard/12.png
+#
+# Return = hand/10.png + keyboard/10.png
+
+# ============================================================
+# 未使用的 hand/:
+#   7.png, 8.png, 9.png, 10.png, 11.png, 12.png, 13.png, 14.png
+#
+# 未使用的 keyboard/:
+#   0.png, 1.png, 2.png, 3.png, 4.png, 5.png, 6.png, 15.png(如果有)

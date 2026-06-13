@@ -1,0 +1,439 @@
+{
+	"Version": 3,
+	"Parameters": [
+		{
+			"Id": "Param",
+			"GroupId": "ParamGroup",
+			"Name": "exp-bending"
+		},
+		{
+			"Id": "Param3",
+			"GroupId": "ParamGroup",
+			"Name": "motion-bending"
+		},
+		{
+			"Id": "CatParamLeftHandDown",
+			"GroupId": "ParamGroup",
+			"Name": "落爪"
+		},
+		{
+			"Id": "Param2",
+			"GroupId": "ParamGroup",
+			"Name": "暂时"
+		},
+		{
+			"Id": "ParamMouseRightDown",
+			"GroupId": "ParamGroup",
+			"Name": "mouseR"
+		},
+		{
+			"Id": "ParamMouseLeftDown",
+			"GroupId": "ParamGroup",
+			"Name": "mouseL"
+		},
+		{
+			"Id": "Param19",
+			"GroupId": "ParamGroup",
+			"Name": "backgroundOFF"
+		},
+		{
+			"Id": "Param4",
+			"GroupId": "ParamGroup2",
+			"Name": "py1-ponytailL"
+		},
+		{
+			"Id": "Param5",
+			"GroupId": "ParamGroup2",
+			"Name": "py1-ponytailR"
+		},
+		{
+			"Id": "Param6",
+			"GroupId": "ParamGroup2",
+			"Name": "py-hairFrt"
+		},
+		{
+			"Id": "Param7",
+			"GroupId": "ParamGroup2",
+			"Name": "py-bunnyEarL"
+		},
+		{
+			"Id": "Param8",
+			"GroupId": "ParamGroup2",
+			"Name": "py-bunnyEarR"
+		},
+		{
+			"Id": "Param9",
+			"GroupId": "ParamGroup2",
+			"Name": "pyBody-y"
+		},
+		{
+			"Id": "Param14",
+			"GroupId": "ParamGroup2",
+			"Name": "py2-ponytailR"
+		},
+		{
+			"Id": "Param13",
+			"GroupId": "ParamGroup2",
+			"Name": "py2-ponytailL"
+		},
+		{
+			"Id": "Param12",
+			"GroupId": "ParamGroup2",
+			"Name": "py2-hairFrt"
+		},
+		{
+			"Id": "Param15",
+			"GroupId": "ParamGroup2",
+			"Name": "py2-bunnyEarL"
+		},
+		{
+			"Id": "Param16",
+			"GroupId": "ParamGroup2",
+			"Name": "py2-bunnyEarR"
+		},
+		{
+			"Id": "Param17",
+			"GroupId": "ParamGroup2",
+			"Name": "toy-pyY"
+		},
+		{
+			"Id": "Param18",
+			"GroupId": "ParamGroup2",
+			"Name": "toy-pyX"
+		},
+		{
+			"Id": "ParamMouseX",
+			"GroupId": "ParamGroup3",
+			"Name": "鼠标X"
+		},
+		{
+			"Id": "ParamMouseY",
+			"GroupId": "ParamGroup3",
+			"Name": "鼠标Y"
+		},
+		{
+			"Id": "Param10",
+			"GroupId": "ParamGroup3",
+			"Name": "键盘X"
+		},
+		{
+			"Id": "Param11",
+			"GroupId": "ParamGroup3",
+			"Name": "键盘Y"
+		},
+		{
+			"Id": "ParamAngleX",
+			"GroupId": "",
+			"Name": "角度 X"
+		},
+		{
+			"Id": "ParamAngleY",
+			"GroupId": "",
+			"Name": "角度 Y"
+		},
+		{
+			"Id": "ParamAngleZ",
+			"GroupId": "",
+			"Name": "角度 Z"
+		},
+		{
+			"Id": "ParamEyeLOpen",
+			"GroupId": "",
+			"Name": "左眼　开闭"
+		},
+		{
+			"Id": "ParamEyeLSmile",
+			"GroupId": "",
+			"Name": "左眼　微笑"
+		},
+		{
+			"Id": "ParamEyeROpen",
+			"GroupId": "",
+			"Name": "右眼"
+		},
+		{
+			"Id": "ParamEyeRSmile",
+			"GroupId": "",
+			"Name": "右眼　微笑"
+		},
+		{
+			"Id": "ParamEyeBallX",
+			"GroupId": "",
+			"Name": "眼球 X"
+		},
+		{
+			"Id": "ParamEyeBallY",
+			"GroupId": "",
+			"Name": "眼球 Y"
+		},
+		{
+			"Id": "ParamBrowLY",
+			"GroupId": "",
+			"Name": "左眉上下"
+		},
+		{
+			"Id": "ParamBrowRY",
+			"GroupId": "",
+			"Name": "右眉　上下"
+		},
+		{
+			"Id": "ParamBrowLX",
+			"GroupId": "",
+			"Name": "左眉　左右"
+		},
+		{
+			"Id": "ParamBrowRX",
+			"GroupId": "",
+			"Name": "右眉　左右"
+		},
+		{
+			"Id": "ParamBrowLAngle",
+			"GroupId": "",
+			"Name": "左眉　角度"
+		},
+		{
+			"Id": "ParamBrowRAngle",
+			"GroupId": "",
+			"Name": "右眉　角度"
+		},
+		{
+			"Id": "ParamBrowLForm",
+			"GroupId": "",
+			"Name": "左眉　変形"
+		},
+		{
+			"Id": "ParamBrowRForm",
+			"GroupId": "",
+			"Name": "右眉　変形"
+		},
+		{
+			"Id": "ParamMouthForm",
+			"GroupId": "",
+			"Name": "嘴部　变形"
+		},
+		{
+			"Id": "ParamMouthOpenY",
+			"GroupId": "",
+			"Name": "嘴巴　张开和闭合"
+		},
+		{
+			"Id": "ParamCheek",
+			"GroupId": "",
+			"Name": "脸颊"
+		},
+		{
+			"Id": "ParamBodyAngleX",
+			"GroupId": "",
+			"Name": "身体旋转　X"
+		},
+		{
+			"Id": "ParamBodyAngleY",
+			"GroupId": "",
+			"Name": "身体旋转　Y"
+		},
+		{
+			"Id": "ParamBodyAngleZ",
+			"GroupId": "",
+			"Name": "身体旋转　Z"
+		},
+		{
+			"Id": "ParamBreath",
+			"GroupId": "",
+			"Name": "呼吸"
+		},
+		{
+			"Id": "ParamHairFront",
+			"GroupId": "",
+			"Name": "摇动　前发"
+		},
+		{
+			"Id": "ParamHairSide",
+			"GroupId": "",
+			"Name": "摇动　侧发"
+		},
+		{
+			"Id": "ParamHairBack",
+			"GroupId": "",
+			"Name": "摇动　后发"
+		}
+	],
+	"ParameterGroups": [
+		{
+			"Id": "ParamGroup",
+			"GroupId": "",
+			"Name": "Folder 1"
+		},
+		{
+			"Id": "ParamGroup2",
+			"GroupId": "",
+			"Name": "py"
+		},
+		{
+			"Id": "ParamGroup3",
+			"GroupId": "",
+			"Name": "Folder 2"
+		}
+	],
+	"Parts": [
+		{
+			"Id": "toy",
+			"Name": "toy"
+		},
+		{
+			"Id": "Part",
+			"Name": "Ref-Draft"
+		},
+		{
+			"Id": "ALL",
+			"Name": "ALL"
+		},
+		{
+			"Id": "Part29",
+			"Name": "New1-keyboard"
+		},
+		{
+			"Id": "Part23",
+			"Name": "AddnBackground"
+		},
+		{
+			"Id": "Part13",
+			"Name": "Temp-keyboard"
+		},
+		{
+			"Id": "Part14",
+			"Name": "Ref-Size"
+		},
+		{
+			"Id": "Part2",
+			"Name": "ｲﾝ2"
+		},
+		{
+			"Id": "Part3",
+			"Name": "ｲﾝﾍｼｲﾎｿｼ"
+		},
+		{
+			"Id": "armL",
+			"Name": "armL"
+		},
+		{
+			"Id": "head",
+			"Name": "head"
+		},
+		{
+			"Id": "body",
+			"Name": "body"
+		},
+		{
+			"Id": "armR",
+			"Name": "armR"
+		},
+		{
+			"Id": "Part18",
+			"Name": "mouse"
+		},
+		{
+			"Id": "Part20",
+			"Name": "bg-Cotton"
+		},
+		{
+			"Id": "Part21",
+			"Name": "bg-pic"
+		},
+		{
+			"Id": "Part4",
+			"Name": "ﾍｼｲ聆�5"
+		},
+		{
+			"Id": "Part5",
+			"Name": "ﾍｼｲ聆�4"
+		},
+		{
+			"Id": "Part6",
+			"Name": "ﾍｼｲ聆�3"
+		},
+		{
+			"Id": "Part7",
+			"Name": "ref(pressingKeyboard"
+		},
+		{
+			"Id": "Part9",
+			"Name": "armL-keyboard"
+		},
+		{
+			"Id": "Part10",
+			"Name": "armL-idle"
+		},
+		{
+			"Id": "Part11",
+			"Name": "exp-bending"
+		},
+		{
+			"Id": "facial",
+			"Name": "facial"
+		},
+		{
+			"Id": "hairFrt",
+			"Name": "hairFrt"
+		},
+		{
+			"Id": "Part19",
+			"Name": "armL-idle2"
+		},
+		{
+			"Id": "Part17",
+			"Name": "eyewhite"
+		},
+		{
+			"Id": "face",
+			"Name": "face"
+		},
+		{
+			"Id": "Part12",
+			"Name": "acc-bunnyEars"
+		},
+		{
+			"Id": "wallFrt",
+			"Name": "wallFrt"
+		},
+		{
+			"Id": "Part8",
+			"Name": "ﾍｼｲ聆�26"
+		},
+		{
+			"Id": "eyebrows",
+			"Name": "eyebrows"
+		},
+		{
+			"Id": "eyeL",
+			"Name": "eyeL"
+		},
+		{
+			"Id": "eyeR",
+			"Name": "eyeR"
+		},
+		{
+			"Id": "eyelidL",
+			"Name": "eyelidL"
+		},
+		{
+			"Id": "eyelidR",
+			"Name": "eyelidR"
+		},
+		{
+			"Id": "Part15",
+			"Name": "UprL"
+		},
+		{
+			"Id": "LwrL",
+			"Name": "LwrL"
+		},
+		{
+			"Id": "Part16",
+			"Name": "UprR"
+		},
+		{
+			"Id": "LwrR",
+			"Name": "LwrR"
+		}
+	]
+}
