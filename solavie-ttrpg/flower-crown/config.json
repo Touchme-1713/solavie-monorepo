@@ -46,6 +46,7 @@
 
   "companion": {
     "name": "索拉维尔",
+    "enabled": true,
     "loyalty": 75,
     "mood": "平常",
     "mood_mod": 0.0
