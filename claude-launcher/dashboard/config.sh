@@ -72,19 +72,14 @@ P1_TOP_PCT=20
 
 # ── Solavie 显示版本号 ─────────────────────
 # 从 claude-local-proxy/version.conf 读取（唯一真相源）
-# 大版本手动标记（交互范式跃迁时 +1），小版本 = 总commit - BASELINE
 _version_conf="$HOME/Projects/claude-local-proxy/version.conf"
 if [ -f "$_version_conf" ]; then
     SOLAVIE_MAJOR=$(grep "^SOLAVIE_MAJOR=" "$_version_conf" 2>/dev/null | cut -d= -f2 | tr -d ' ')
-    SOLAVIE_VERSION_BASELINE=$(grep "^SOLAVIE_VERSION_BASELINE=" "$_version_conf" 2>/dev/null | cut -d= -f2 | tr -d ' ')
+    SOLAVIE_MINOR=$(grep "^SOLAVIE_MINOR=" "$_version_conf" 2>/dev/null | cut -d= -f2 | tr -d ' ')
 fi
 # 兜底
 SOLAVIE_MAJOR="${SOLAVIE_MAJOR:-2}"
-SOLAVIE_VERSION_BASELINE="${SOLAVIE_VERSION_BASELINE:-170}"
-_cmt=$(cd "$PROJECT_ROOT" && git rev-list --count HEAD 2>/dev/null || echo "0")
-SOLAVIE_MINOR=$((_cmt - SOLAVIE_VERSION_BASELINE))
-[ "$SOLAVIE_MINOR" -lt 0 ] && SOLAVIE_MINOR=0
-unset _cmt
+SOLAVIE_MINOR="${SOLAVIE_MINOR:-0}"
 SOLAVIE_DISPLAY_VERSION="V${SOLAVIE_MAJOR}.${SOLAVIE_MINOR}"
 
 # ── LLM 服务商标签（自动检测） ──────────────────────────────
