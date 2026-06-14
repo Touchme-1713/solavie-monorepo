@@ -1,0 +1,220 @@
+{
+  "_meta": {
+    "description": "广寒二号前传 · 情景修正表。GM在检定前根据场景匹配规则，自动叠加DC修正。每个规则有唯一id，可在GM旁白中引用。",
+    "usage": "场景匹配 → 找到对应rule → 叠加dc_mod ← 检定前与玩家确认触发条件"
+  },
+  "modifiers": {
+    "talk": {
+      "TALK_WORKER": {
+        "id": "TALK_WORKER",
+        "skill": "TALK",
+        "condition": "与底层工人/技师/蓝领交流",
+        "dc_mod": -2,
+        "reason": "塔琪米在工人面前不紧张，口音不是阶级障碍，父亲的影子让他本能信任这类人"
+      },
+      "TALK_BUREAUCRAT": {
+        "id": "TALK_BUREAUCRAT",
+        "skill": "TALK",
+        "condition": "与官僚/上级/M-Space企业人员交流",
+        "dc_mod": 2,
+        "reason": "权威过敏（P国上层背叛后遗症）+ P国口音在ATO体制内被歧视"
+      },
+      "TALK_COMRADE": {
+        "id": "TALK_COMRADE",
+        "skill": "TALK",
+        "condition": "与前P国流亡者/赤色旅旧识交流",
+        "dc_mod": -2,
+        "reason": "共同的创伤和语言，不需要伪装"
+      },
+      "TALK_VENDOR": {
+        "id": "TALK_VENDOR",
+        "skill": "TALK",
+        "condition": "与街头小贩/回收商/垃圾场管理员交流",
+        "dc_mod": -1,
+        "reason": "流浪一年练出来的生存技能——和这类人打交道不用装"
+      }
+    },
+    "percp": {
+      "PERCP_DEVICE_DIAG": {
+        "id": "PERCP_DEVICE_DIAG",
+        "skill": "PERCP",
+        "condition": "诊断/检修未知设备硬件",
+        "dc_mod": 0,
+        "reason": "核心强项（PERCP 0.9），不需要减免。用手摸+用眼看，直接检定"
+      },
+      "PERCP_SIGNAL_FILTER": {
+        "id": "PERCP_SIGNAL_FILTER",
+        "skill": "PERCP",
+        "condition": "从海量原始信号/日志中筛选特定数据",
+        "dc_mod": 0,
+        "reason": "注入笔纯被动监听不需检定。但当数据量大到需要分析时，需PERCP检定",
+        "note": "若使用自制分析脚本集，DC -2"
+      },
+      "PERCP_MODEL_ID": {
+        "id": "PERCP_MODEL_ID",
+        "skill": "PERCP",
+        "condition": "辨识设备型号/批次/代际",
+        "dc_mod": -2,
+        "reason": "他摸一下就知道第几代——这是手的直觉，不是知识"
+      },
+      "PERCP_ENCRYPTED": {
+        "id": "PERCP_ENCRYPTED",
+        "skill": "PERCP",
+        "condition": "分析M-Space军工级加密数据",
+        "dc_mod": 4,
+        "reason": "工具和方法停在民用水平。注入笔能捕获原始数据流但无法解密"
+      },
+      "PERCP_SURVEILLANCE": {
+        "id": "PERCP_SURVEILLANCE",
+        "skill": "PERCP",
+        "condition": "察觉被跟踪/被监控/环境异常",
+        "dc_mod": 0,
+        "reason": "赤色旅学会的警觉——但不专业，没有反侦察训练"
+      }
+    },
+    "stealth": {
+      "STLTH_URBAN": {
+        "id": "STLTH_URBAN",
+        "skill": "STLTH",
+        "condition": "在城市废墟/工业废弃区潜行",
+        "dc_mod": -1,
+        "reason": "赤色旅两年城市游击战，这类地形是肌肉记忆"
+      },
+      "STLTH_CORPORATE": {
+        "id": "STLTH_CORPORATE",
+        "skill": "STLTH",
+        "condition": "潜入M-Space/ATO有安保的设施",
+        "dc_mod": 2,
+        "reason": "不熟悉企业安保系统，没有专业潜入训练"
+      }
+    },
+    "shoot": {
+      "SHOOT_SELF_DEFENSE": {
+        "id": "SHOOT_SELF_DEFENSE",
+        "skill": "SHOOT",
+        "condition": "近距离自卫射击（10米内）",
+        "dc_mod": 0,
+        "reason": "培训期教的基础。够用，不精"
+      },
+      "SHOOT_PRECISION": {
+        "id": "SHOOT_PRECISION",
+        "skill": "SHOOT",
+        "condition": "中远距离/移动目标/精密射击",
+        "dc_mod": 4,
+        "reason": "赤色旅是技术兵，不是狙击手。这远远超出了他的能力"
+      }
+    },
+    "nurse": {
+      "NURSE_FIELD": {
+        "id": "NURSE_FIELD",
+        "skill": "NURSE",
+        "condition": "战场急救——止血/包扎/判断伤势",
+        "dc_mod": 0,
+        "reason": "赤色旅学的急救基础。能止血，不能手术"
+      },
+      "NURSE_SURGERY": {
+        "id": "NURSE_SURGERY",
+        "skill": "NURSE",
+        "condition": "手术/深度医疗/辐射病治疗",
+        "dc_mod": 6,
+        "reason": "完全不是医生。面对严重伤情只能维持→送医"
+      }
+    },
+    "bond": {
+      "BOND_TRUST_TEST": {
+        "id": "BOND_TRUST_TEST",
+        "skill": "BOND",
+        "condition": "首次尝试信任/依靠/袒露脆弱",
+        "dc_mod": 2,
+        "reason": "多年独狼。不习惯信任人。BOND初始0.2反映的就是这个"
+      },
+      "BOND_SHARED_TRAUMA": {
+        "id": "BOND_SHARED_TRAUMA",
+        "skill": "BOND",
+        "condition": "在共同经历创伤/危险后建立联系",
+        "dc_mod": -2,
+        "reason": "赤色旅式的羁绊——并肩活下来的人之间不需要解释"
+      }
+    },
+    "combat_companion": {
+      "COMBAT_LIGHT_WEAPON": {
+        "id": "COMBAT_LIGHT_WEAPON",
+        "skill": "SHOOT",
+        "condition": "索拉维尔使用轻型武器（手枪、冲锋枪、轻型步枪、轻型近战武器）",
+        "dc_mod": -2,
+        "reason": "P国骨架的抗振刚性和关节精密控制——腰射稳定性远超人类，快速瞄准的肌肉抖动为零"
+      },
+      "COMBAT_HEAVY_WEAPON": {
+        "id": "COMBAT_HEAVY_WEAPON",
+        "skill": "SHOOT",
+        "condition": "索拉维尔使用重型武器（狙击步枪、机枪、火箭发射器、大型近战重武器）",
+        "dc_mod": 4,
+        "reason": "重武器需要体重锚定和后坐力管理——小索太轻，P国骨架给了刚性但没给质量。必须塔琪米协助（架枪/装弹/稳定）才能降低DC",
+        "note": "塔琪米在场协助时DC -4（抵消惩罚）。塔琪米不在场时不可使用重武器"
+      },
+      "COMBAT_UNARMED_HUMAN": {
+        "id": "COMBAT_UNARMED_HUMAN",
+        "skill": "SHOOT",
+        "condition": "索拉维尔徒手/近战 vs 普通人类",
+        "dc_mod": -2,
+        "reason": "超越成年男性的打击力——铝合金指骨 + 电机驱动的关节扭矩可以徒手拆门"
+      },
+      "COMBAT_UNARMED_SYNTH": {
+        "id": "COMBAT_UNARMED_SYNTH",
+        "skill": "SHOOT",
+        "condition": "索拉维尔徒手/近战 vs 特化战斗合成人",
+        "dc_mod": 2,
+        "reason": "P国骨架给了高攻但没给装甲——战斗合成人的反应速度、装甲厚度和专用战斗算法全面压制"
+      },
+      "COMBAT_HEAVY_ASSIST": {
+        "id": "COMBAT_HEAVY_ASSIST",
+        "skill": "SHOOT",
+        "condition": "塔琪米在场协助索拉维尔使用重武器时",
+        "dc_mod": -4,
+        "reason": "塔琪米架枪/装弹/稳定——两人配合抵消重武器惩罚。双人检定：塔琪米PERCP + 索拉维尔SHOOT"
+      }
+    },
+    "equipment": {
+      "GEAR_INJECT_STYLUS": {
+        "id": "GEAR_INJECT_STYLUS",
+        "skill": "PERCP",
+        "condition": "使用注入笔进行被动数据监听",
+        "dc_mod": 0,
+        "reason": "纯被动模式不产生检定。但该设备本身不需检定即可使用——它是一个叙事工具，不是需要技能判定的消耗品",
+        "note": "注入笔是角色标志物，不是消耗品。使用它不需要检定，但从中解读数据可能需要PERCP检定"
+      },
+      "GEAR_HDD_ANALYSIS": {
+        "id": "GEAR_HDD_ANALYSIS",
+        "skill": "PERCP",
+        "condition": "使用自制分析脚本集处理硬盘数据",
+        "dc_mod": -2,
+        "reason": "自制工具——接口丑陋但算法扎实，是他真正依赖的东西"
+      }
+    }
+  },
+  "environment": {
+    "ENV_JUNKYARD": {
+      "id": "ENV_JUNKYARD",
+      "skill": "any",
+      "condition": "在工业垃圾填埋场/废弃设施中活动",
+      "dc_mod": 0,
+      "reason": "熟悉的环境——对他来说这味道不坏",
+      "bonus": "搜寻电子零件时PERCP DC -2"
+    },
+    "ENV_CORPORATE": {
+      "id": "ENV_CORPORATE",
+      "skill": "any",
+      "condition": "在M-Space/ATO正规设施内活动",
+      "dc_mod": 1,
+      "reason": "不自在——到处都是监控，到处都是他不信任的人"
+    },
+    "ENV_UNDERGROUND": {
+      "id": "ENV_UNDERGROUND",
+      "skill": "any",
+      "condition": "在地下黑市/非法据点/ELF活动区域活动",
+      "dc_mod": 0,
+      "reason": "赤色旅经验——非法空间有非法空间的规则，他懂",
+      "bonus": "STLTH检定DC -1"
+    }
+  }
+}

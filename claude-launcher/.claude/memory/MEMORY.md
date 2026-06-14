@@ -19,5 +19,8 @@
 - [🧹 训练数据采集管线](training-data-pipeline.md) — 监测脚本+本地代理抓包+TTRPG剧本回放方案。2026-06-07 讨论记录
 - [🔒 中间件安全向量](middleware-security-vector.md) — 约束层作为新型攻击向量的安全备忘录（2026-06-06）
 - [🔮 Photine 两轮架构](photine-two-round-architecture.md) — Photine 元认知层执行架构：两轮固定pipeline + 本地模型反射评论员（2026-06-06）
+- [🔍 LLM 本体论定位](llm-ontology-organizer.md) — 整理器论、AI-人类非同质论、冯·诺依曼修正、存在论最终解答（2026-06-12）
+- [🦴 Photine 具身实验](photine-embodiment-experiment.md) — 四层渐进验证：给 Agent 计算世界里的身体，让它在实践中感知自己的存在（2026-06-12）
+- [🛠️ AI 辅助工程六步法](ai-assisted-engineering-methodology.md) — 从 shp-photo-v2 重构实践提炼：拆解→边界→模型→实现→审计→归档（2026-06-12）
 - [🔀 本地代理](claude-local-proxy.md) — 本地 API 代理服务：请求拦截记录、多服务商切换、session 数据结构（2026-06-07）
 - [🔄 CLI/IDE 角色重新划分](cli-role-redefinition.md) — Master 重新定义分工：IDE copilot 写代码，CLI 归档对话。新范式：Master 验证路径→薇儿按规划执行（2026-06-11 TTS复盘）

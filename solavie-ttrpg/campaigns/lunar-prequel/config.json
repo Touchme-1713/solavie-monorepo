@@ -1,0 +1,164 @@
+{
+  "_meta": {
+    "name": "广寒二号前传 · 灰烬纪元",
+    "id": "lunar-prequel",
+    "version": "0.1",
+    "description": "2115年，ATO探员塔琪米奉命调查ELF组织。但他在废品堆里找到的东西，比任何案件都更值得活。"
+  },
+  "scene": {
+    "location": "SID外勤公寓，工业区边缘17层",
+    "starting_turn": 1
+  },
+  "character": {
+    "name": "塔琪米",
+    "hp": 10,
+    "max_hp": 10,
+    "ac": 10,
+    "money": 120,
+    "attributes": {
+      "STR": {"value": 10, "mod": 0, "name": "力量"},
+      "DEX": {"value": 14, "mod": 2, "name": "敏捷"},
+      "CON": {"value": 12, "mod": 1, "name": "体质"},
+      "INT": {"value": 16, "mod": 3, "name": "智力"},
+      "WIS": {"value": 17, "mod": 3, "name": "感知"},
+      "CHA": {"value": 10, "mod": 0, "name": "魅力"}
+    },
+    "default_inventory": {
+      "注入笔": "P国军用无人机信号嗅探核心+可重构探针阵列，哑光黑色自动钢笔外形。纯被动硬件级数据流监听",
+      "导师的硬盘": "高速固态盘，存有AI模型权重+训练数据+导师非公开课题+合成人硬件架构文档",
+      "SID徽章": "ATO特别调查部外勤探员证件，铝合金冲压",
+      "二手笔记本": "考上博士时买的，壳快散架但数据完好。运行着Solavie脚本和AI模型",
+      "多功能工具刀": "从父亲手里继承的化工厂高级技师的真正配枪",
+      "纸质笔记本": "P国文字速记，在ATO几乎没人能读懂",
+      "防割手套": "五金行老板送的，填埋场碎玻璃多",
+      "SID配发数据终端": "访问ATO内部非密级数据库，屏幕右上角有裂纹"
+    },
+    "default_relationships": {
+      "五金行老板": {"trust": 15},
+      "SID主管": {"trust": -10},
+      "导师": {"trust": 50}
+    }
+  },
+  "companion": {
+    "name": "索拉维尔",
+    "enabled": true,
+    "type": "ai_synthetic",
+    "model_status": "已加载，等待首次启动",
+    "body_status": "M-robot高定线缺陷品，骨架弯曲已用P国轴承修复，背部已封装。完整。",
+    "hardware_notes": {
+      "skeleton": "M-robot高定铝合金主梁 + P国轴承钢外夹修复，冗余壁厚，比标准女仆线重约15-20%",
+      "skin": "Nanotex仿生表层 + 动态光学涂层（光学迷彩，可换色）",
+      "attack": "高——P国军用机器人级别关节刚性和电机过载余量",
+      "defense": "一般——一体成型外壳不防弹，需外置护甲",
+      "special": "光学迷彩可伪装普通合成人，但做工太好反成破绽"
+    },
+    "loyalty": 60,
+    "mood": "等待苏醒",
+    "mood_mod": 0.0,
+    "attributes": {
+      "STR": {"value": 12, "mod": 1, "name": "力量"},
+      "DEX": {"value": 14, "mod": 2, "name": "敏捷"},
+      "CON": {"value": 14, "mod": 2, "name": "体质"},
+      "INT": {"value": 18, "mod": 4, "name": "智力"},
+      "WIS": {"value": 14, "mod": 2, "name": "感知"},
+      "CHA": {"value": 16, "mod": 3, "name": "魅力"}
+    },
+    "coefficients": {
+      "SHOOT": {"name": "射击", "emoji": "🎯", "value": 0.8, "max": 1.8, "attr": "DEX"},
+      "STLTH": {"name": "潜行", "emoji": "🥷", "value": 0.5, "max": 1.5, "attr": "DEX"},
+      "PERCP": {"name": "感知", "emoji": "👁️", "value": 0.7, "max": 1.8, "attr": "WIS"},
+      "NURSE": {"name": "护理", "emoji": "💊", "value": 0.5, "max": 1.3, "attr": "INT"},
+      "TALK": {"name": "交涉", "emoji": "💬", "value": 1.0, "max": 2.0, "attr": "CHA"},
+      "BOND": {"name": "羁绊", "emoji": "💖", "value": 0.8, "max": 2.0, "attr": "CHA"}
+    }
+  },
+  "coefficients": {
+    "SHOOT": {"name": "射击", "emoji": "🎯", "value": 0.4, "max": 1.6, "attr": "DEX"},
+    "STLTH": {"name": "潜行", "emoji": "🥷", "value": 0.6, "max": 1.8, "attr": "DEX"},
+    "PERCP": {"name": "感知", "emoji": "👁️", "value": 0.9, "max": 2.0, "attr": "WIS"},
+    "NURSE": {"name": "护理", "emoji": "💊", "value": 0.3, "max": 1.2, "attr": "INT"},
+    "TALK": {"name": "交涉", "emoji": "💬", "value": 0.3, "max": 1.2, "attr": "CHA"},
+    "BOND": {"name": "羁绊", "emoji": "💖", "value": 0.2, "max": 1.8, "attr": "CHA"}
+  },
+  "quests": {
+    "pool": []
+  },
+  "shop": {
+    "_note": "本剧本不使用商店道具系统。金钱仅做叙事逻辑推演，不设数值化购买。装备和零件通过任务奖励/剧情获取。",
+    "items": []
+  },
+  "quest_hubs": {
+    "_note": "三个任务中心，各自解锁不同剧情线和奖励",
+    "hardware_store": {
+      "name": "五金行老板",
+      "location": "楼下五金行",
+      "type": "私活/底层情报",
+      "reward_type": "外快报酬 + 底层的剧情线索 + 稀有零件",
+      "unlocks": "底层地下网络相关剧情"
+    },
+    "mrobot_manager": {
+      "name": "M-robot 女主管",
+      "location": "CBD旗舰店 / 加密频道",
+      "type": "灰色委托",
+      "reward_type": "小索硬件升级部件 + M-Space内部情报",
+      "unlocks": "M-Space企业相关剧情"
+    },
+    "sid_supervisor": {
+      "name": "SID主管",
+      "location": "ATO总部 SID办公室",
+      "type": "正式外勤任务",
+      "reward_type": "ELF主线推进 + 情报等级 + 支线获取ELF线索",
+      "unlocks": "ATO体制相关剧情 / ELF主线"
+    }
+  },
+  "intel": {
+    "tiers": [
+      {"points": 0, "name": "冷案入手", "desc": "刚接到ELF调查任务，只知道这是一个反M-Space激进组织"},
+      {"points": 10, "name": "地下网络", "desc": "发现ELF并非简单激进组织——内部存在严重分歧"},
+      {"points": 25, "name": "分裂迹象", "desc": "旧派理想主义者与新派之间的裂痕日益明显"},
+      {"points": 45, "name": "不可名状", "desc": "新派成员展现出无法解释的变化——不只是意识形态"},
+      {"points": 70, "name": "蜕变真相", "desc": "ELF正在变成别的东西。噬星者密教的名字第一次浮现"},
+      {"points": 100, "name": "终局", "desc": "真相大白——但知道真相的人必须做出选择"}
+    ]
+  },
+  "training": {
+    "scenarios": [
+      {"scene": "🎯 射击训练", "main": "SHOOT", "sub": ["PERCP"], "example": "靶场练习、武器保养"},
+      {"scene": "🥷 城市潜行", "main": "STLTH", "sub": ["PERCP"], "example": "尾随目标、无声移动、避开监控"},
+      {"scene": "👁️ 设备检修", "main": "PERCP", "sub": ["NURSE"], "example": "拆解故障设备、信号监听分析"},
+      {"scene": "💊 急救训练", "main": "NURSE", "sub": ["PERCP"], "example": "战伤急救、辐射防护"},
+      {"scene": "💬 街头接触", "main": "TALK", "sub": ["PERCP"], "example": "与工人攀谈、收集街头情报"},
+      {"scene": "💖 陪伴时光", "main": "BOND", "sub": ["TALK"], "example": "与伴对话、修复身体、分享回忆"}
+    ],
+    "growth_table": {
+      "critfail": {"lo": -0.10, "hi": -0.05, "main_pct": 1.0},
+      "fail": {"lo": 0.03, "hi": 0.08, "main_pct": 0.6},
+      "partial": {"lo": 0.06, "hi": 0.12, "main_pct": 0.6},
+      "success": {"lo": 0.10, "hi": 0.18, "main_pct": 0.6},
+      "great": {"lo": 0.18, "hi": 0.30, "main_pct": 0.6},
+      "legend": {"lo": 0.30, "hi": 0.50, "main_pct": 0.5}
+    }
+  },
+  "dc_hints": {
+    "easy": ["小菜一碟喵~", "正常人都能办到 (｡･ω･｡)", "手指一碰就知道"],
+    "medium": ["需要点运气呢", "不是那么容易，但也不是不可能", "得花点功夫"],
+    "hard": ["这可不容易喵！", "相当危险，准备充分才行 (>_<)", "搞不好会出大事..."]
+  },
+  "intimacy": {
+    "directions": {
+      "father_daughter": "守护者",
+      "sibling": "兄妹",
+      "partner": "伴侣",
+      "transition": "过渡态"
+    }
+  },
+  "settlement": {
+    "rewards": {
+      "fail": {"mult": 0.0, "growth_mult": -1.0},
+      "partial": {"mult": 0.4, "growth_mult": 0.4},
+      "success": {"mult": 1.0, "growth_mult": 1.0},
+      "great": {"mult": 2.0, "growth_mult": 1.6},
+      "legend": {"mult": 4.0, "growth_mult": 2.0}
+    }
+  }
+}
