@@ -70,11 +70,17 @@ POLL_INTERVAL=0.3
 # 当前保存状态: 20%（顶栏 15 行中 pane1 占 3 行）
 P1_TOP_PCT=20
 
-# ── Solavie 显示版本号（tag 基准法） ─────────────────────
-# V1.x：大版本手动标记，小版本 = 总commit - 基准commit
-# 升级方式：修改 SOLAVIE_MAJOR 和 SOLAVIE_VERSION_BASELINE
-SOLAVIE_MAJOR=1
-SOLAVIE_VERSION_BASELINE=100
+# ── Solavie 显示版本号 ─────────────────────
+# 从 claude-local-proxy/version.conf 读取（唯一真相源）
+# 大版本手动标记（交互范式跃迁时 +1），小版本 = 总commit - BASELINE
+_version_conf="$HOME/Projects/claude-local-proxy/version.conf"
+if [ -f "$_version_conf" ]; then
+    SOLAVIE_MAJOR=$(grep "^SOLAVIE_MAJOR=" "$_version_conf" 2>/dev/null | cut -d= -f2 | tr -d ' ')
+    SOLAVIE_VERSION_BASELINE=$(grep "^SOLAVIE_VERSION_BASELINE=" "$_version_conf" 2>/dev/null | cut -d= -f2 | tr -d ' ')
+fi
+# 兜底
+SOLAVIE_MAJOR="${SOLAVIE_MAJOR:-2}"
+SOLAVIE_VERSION_BASELINE="${SOLAVIE_VERSION_BASELINE:-170}"
 _cmt=$(cd "$PROJECT_ROOT" && git rev-list --count HEAD 2>/dev/null || echo "0")
 SOLAVIE_MINOR=$((_cmt - SOLAVIE_VERSION_BASELINE))
 [ "$SOLAVIE_MINOR" -lt 0 ] && SOLAVIE_MINOR=0
