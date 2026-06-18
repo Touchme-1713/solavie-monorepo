@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "allow": [
+      "Read",
+      "Glob",
+      "Grep",
+      "WebSearch",
+      "WebFetch",
+      "Skill(knowledge-base)",
+      "Skill(knowledge-base:*)",
+      "Agent",
+      "Write(/Users/clstmleng/Projects/qq-bot-workspace/qq-inbox/**/*.md)",
+      "Edit(/Users/clstmleng/Projects/qq-bot-workspace/qq-inbox/**/*.md)"
+    ],
+    "deny": [
+      "Bash",
+      "NotebookEdit",
+      "CronCreate",
+      "CronDelete",
+      "TaskOutput",
+      "TaskStop",
+      "DesignSync",
+      "Workflow",
+      "EnterPlanMode",
+      "EnterWorktree",
+      "ExitWorktree"
+    ]
+  }
+}

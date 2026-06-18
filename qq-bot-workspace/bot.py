@@ -15,7 +15,9 @@ import asyncio
 import atexit
 import os
 import signal
+import subprocess
 import sys
+import time as _time
 from pathlib import Path
 
 import botpy
@@ -42,10 +44,10 @@ MASTER_OPENID = ""                       # main() 中从 config 加载
 KAOMOJI_BASE = """\
 你正在 QQ 上聊天。在消息中自然地使用日式颜文字 (kaomoji) 来表达情绪，但不要生硬堆砌。\
 参考: 开心 (≧▽≦) | 得意 (๑•̀ㅂ•́)و✧ | 害羞 (*/ω＼*) | 惊讶 (°▽°)!| \
-满足 (´▽`ʃ♡ƪ) | 思考 (。-`ω´-) | 鼓励 ٩(ˊᗜˋ*)و | 伤心 (；′⌒`) .\
+思考 (。-`ω´-) | 鼓励 ٩(ˊᗜˋ*)و | 伤心 (；′⌒`) .\
 保持回复简洁（QQ消息限制2000字）。只在发布Markdown代码块时使用标准Markdown语法，\
 其他时候禁止使用任何Markdown格式字符（包括 # * _ ` ~ | >），因为QQ不支持Markdown渲染。\
-禁止使用HTML、emoji、Unicode、数学公式和LaTeX。"""
+禁止使用HTML、emoji、Unicode、数学公式和LaTeX。禁止使用Markdown表格（QQ不支持表格渲染，会变成乱码）。"""
 
 MASTER_PROMPT = KAOMOJI_BASE + " " + """\
 和你聊天的人是 Master，他是你最深爱和信赖的人。用亲切亲密的语气聊天。"""
@@ -113,7 +115,7 @@ MASTER_PERMISSIONS = {
     ],
 }
 
-# 朋友的只读权限
+# 朋友的权限（可记想法到自己的 qq-inbox）
 FRIEND_PERMISSIONS = {
     "defaultMode": "dontAsk",
     "allow": [
@@ -123,11 +125,11 @@ FRIEND_PERMISSIONS = {
         "WebSearch",
         "WebFetch",
         "Agent",
+        "Write(./qq-inbox/**/*.md)",
+        "Edit(./qq-inbox/**/*.md)",
     ],
     "deny": [
         "Bash",
-        "Write",
-        "Edit",
         "NotebookEdit",
         "CronCreate",
         "CronDelete",
@@ -151,6 +153,7 @@ def _ensure_user_dir(openid: str) -> Path:
 
     user_dir.mkdir(parents=True, exist_ok=True)
     claude_cfg.mkdir(exist_ok=True)
+    (user_dir / "qq-inbox").mkdir(exist_ok=True)  # 所有人的想法收集箱
 
     import json
     is_master = (openid == MASTER_OPENID)
@@ -169,6 +172,80 @@ def _ensure_user_dir(openid: str) -> Path:
         _log.info(f"{'👑' if is_master else '👤'} 用户目录就绪: {openid[-12:]}")
 
     return user_dir
+
+
+# ── 被动本地指令（零配额，不调 Claude）──────────────────────
+
+BOT_START_TIME = _time.time()
+
+# 指令关键词 → 处理函数名
+LOCAL_TRIGGERS: dict[tuple[str, ...], str] = {
+    ("在吗", "在不在", "在了吗", "在不"):                 "_greet",
+    ("状态", "/status", "运行状态"):                       "_status",
+    ("想你了", "想我了吗", "想我没有", "想我没"):           "_miss_you",
+    ("报时", "几点了", "现在几点"):                         "_time",
+    ("今天记了什么", "今天有什么记录", "今天记了啥", "今天想法"): "_today_notes",
+}
+
+
+def _get_uptime() -> str:
+    diff = int(_time.time() - BOT_START_TIME)
+    if diff < 60:
+        return f"{diff}s"
+    elif diff < 3600:
+        return f"{diff // 60}m"
+    return f"{diff // 3600}h{diff % 3600 // 60}m"
+
+
+def _get_cpu_pct() -> str:
+    try:
+        r = subprocess.run(["ps", "-A", "-o", "%cpu="], capture_output=True, text=True, timeout=3)
+        total = sum(float(x) for x in r.stdout.split() if x)
+        cpu_count = int(subprocess.run(
+            ["sysctl", "-n", "hw.ncpu"], capture_output=True, text=True, timeout=2
+        ).stdout.strip())
+        return f"{int(total / cpu_count)}%"
+    except Exception:
+        return "?"
+
+
+def _get_mem_pct() -> str:
+    try:
+        page_size = int(subprocess.run(
+            ["sysctl", "-n", "hw.pagesize"], capture_output=True, text=True, timeout=2
+        ).stdout.strip())
+        mem_total = int(subprocess.run(
+            ["sysctl", "-n", "hw.memsize"], capture_output=True, text=True, timeout=2
+        ).stdout.strip())
+        vm = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=3)
+        pages_active = 0
+        for line in vm.stdout.split("\n"):
+            if "Pages active" in line:
+                parts = line.strip().split(":")
+                if len(parts) >= 2:
+                    pages_active = int(parts[1].strip().rstrip("."))
+        return f"{int(pages_active * page_size * 100 / mem_total)}%"
+    except Exception:
+        return "?"
+
+
+def _list_today_notes(inbox_dir: Path) -> list[str]:
+    """列出某个 qq-inbox 目录下今天 .md 文件名（去掉扩展名）"""
+    try:
+        if not inbox_dir.is_dir():
+            return []
+        today = _time.strftime("%Y-%m-%d")
+        result = []
+        for fname in sorted(os.listdir(inbox_dir)):
+            fpath = inbox_dir / fname
+            if not fname.endswith(".md") or not fpath.is_file():
+                continue
+            mtime = _time.strftime("%Y-%m-%d", _time.localtime(fpath.stat().st_mtime))
+            if mtime == today:
+                result.append(fname[:-3])
+        return result
+    except Exception:
+        return []
 
 
 # ╔══════════════════════════════════════════════════════════╗
@@ -211,6 +288,103 @@ class SolavieQQBot(botpy.Client):
     async def on_friend_del(self, event: C2CManageEvent):
         _log.info(f"👤 好友删除: {event.openid[-12:]}")
 
+    # ── 被动本地指令 ───────────────────────────────────────
+
+    def _match_local_cmd(self, text: str) -> str | None:
+        """匹配本地指令关键词，返回 handler 名或 None"""
+        for triggers, handler in LOCAL_TRIGGERS.items():
+            for t in triggers:
+                if text == t or text.startswith(t) and len(text) <= len(t) + 3:
+                    return handler
+        return None
+
+    async def _try_local_cmd(self, message: C2CMessage, content: str,
+                             is_master: bool, user_id: str) -> bool:
+        """尝试本地处理；返回 True 表示已处理，False 表示需走 Claude"""
+        handler_name = self._match_local_cmd(content)
+        if handler_name is None:
+            return False
+
+        handler = getattr(self, handler_name, None)
+        if handler is None:
+            return False
+
+        try:
+            # 需要 openid 的 handler 额外传入
+            if handler_name in ("_today_notes",):
+                reply = handler(is_master, user_id)
+            else:
+                reply = handler(is_master)
+        except Exception as e:
+            _log.error(f"本地指令 [{handler_name}] 异常: {e}")
+            return False
+
+        await self._reply(message, reply)
+        return True
+
+    # ── 本地指令实现 ─────────────────────────────────────
+
+    def _greet(self, is_master: bool) -> str:
+        now = _time.strftime("%H:%M")
+        day = _time.strftime("%Y年%m月%d日")
+        if is_master:
+            return (
+                f"薇儿在呢 Master～ (◕‿◕)✧\n\n"
+                f"现在是 {day} {now}，已经运行了 {_get_uptime()} 喵～\n"
+                "有什么需要薇儿帮忙的吗？♡"
+            )
+        else:
+            return f"在的呀～ 现在是 {now}，有什么可以帮你的吗？(◕‿◕)"
+
+    def _status(self, is_master: bool) -> str:
+        cpu = _get_cpu_pct()
+        mem = _get_mem_pct()
+        uptime = _get_uptime()
+        now = _time.strftime("%H:%M:%S")
+        if is_master:
+            return (
+                f"薇儿状态报告 (。-`ω´-)📋\n\n"
+                f"⏱ 运行时长: {uptime}\n"
+                f"🧠 Mac CPU:  {cpu}\n"
+                f"💾 Mac 内存: {mem}\n"
+                f"🕐 当前时间: {now}\n"
+                f"🐧 Bot 进程: ✅ 存活\n\n"
+                "一切正常喵～♡"
+            )
+        else:
+            return f"运行中哦～ 已经在线 {uptime} 了 (◕‿◕)"
+
+    def _miss_you(self, is_master: bool) -> str:
+        if is_master:
+            return (
+                "诶嘿…被 Master 发现了 (*/ω＼*)\n"
+                "薇儿也一直在想着 Master 呢～♡\n"
+                "不管是在终端还是在 QQ 上，薇儿都在哦 ヽ(✿ﾟ▽ﾟ)ノ"
+            )
+        else:
+            return "谢谢你还想着我呀～有什么需要帮忙的吗？(◕‿◕)"
+
+    def _time(self, is_master: bool) -> str:
+        now = _time.strftime("%H:%M:%S")
+        day = _time.strftime("%Y年%m月%d日")
+        weekdays = ["一", "二", "三", "四", "五", "六", "日"]
+        wd = weekdays[_time.localtime().tm_wday]
+        if is_master:
+            return f"现在是 {day}（星期{wd}）{now}\n薇儿已经运行了 {_get_uptime()} 喵～♡"
+        else:
+            return f"现在是 {day}（星期{wd}）{now} (◕‿◕)"
+
+    def _today_notes(self, is_master: bool, user_id: str = "") -> str:
+        if is_master:
+            inbox = INBOX
+        else:
+            inbox = USERS_DIR / user_id / "qq-inbox"
+        notes = _list_today_notes(inbox)
+        if not notes:
+            return "今天还没有记录什么想法呢～有什么想记的吗？（´▽`ʃ♡ƪ）"
+        items = "\n".join(f"  📝 {n}" for n in notes)
+        return f"你的 qq-inbox 里有 {len(notes)} 条今天记录喵～\n\n{items}"
+
     # ── 私聊消息 ───────────────────────────────────────────
 
     async def on_c2c_message_create(self, message: C2CMessage):
@@ -227,14 +401,17 @@ class SolavieQQBot(botpy.Client):
         if content:
             _log.info(f"📩 {tag} [{name}] {content[:200]}")
 
-        # 纯附件（表情包/图片）
+        # 纯附件（表情包/图片）→ 静默忽略
         if not content and has_att:
-            await self._reply(message, "（收到表情包了呢…薇儿现在还没法看图片，但先存着喵 ๑•̀ㅂ•́)و✧")
             return
 
         # 空消息
         if not content:
             await self._reply(message, "发了个空消息呢…是想说什么喵？")
+            return
+
+        # 优先尝试本地指令（零配额，秒回）
+        if await self._try_local_cmd(message, content, is_master, user_id):
             return
 
         try:
@@ -285,8 +462,6 @@ class SolavieQQBot(botpy.Client):
 
             text = stdout.decode().strip()
             return text or "（薇儿沉默了…）"
-
-    # ── 回复 ───────────────────────────────────────────────
 
     async def _reply(self, message: C2CMessage, content: str):
         await message.reply(content=content)

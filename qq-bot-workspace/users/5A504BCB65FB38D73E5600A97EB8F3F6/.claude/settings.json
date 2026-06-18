@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "allow": [
+      "Read",
+      "Glob",
+      "Grep",
+      "WebSearch",
+      "WebFetch",
+      "Agent",
+      "Write(./qq-inbox/**/*.md)",
+      "Edit(./qq-inbox/**/*.md)"
+    ],
+    "deny": [
+      "Bash",
+      "NotebookEdit",
+      "CronCreate",
+      "CronDelete",
+      "TaskOutput",
+      "TaskStop",
+      "DesignSync",
+      "Workflow",
+      "EnterPlanMode",
+      "EnterWorktree",
+      "ExitWorktree",
+      "Skill"
+    ]
+  }
+}
