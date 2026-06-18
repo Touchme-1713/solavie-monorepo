@@ -1,0 +1,15 @@
+# 运行时日志
+bot.log
+botpy.log
+
+# 用户会话映射 (含 openid)
+sessions.json
+
+# QQ Bot 凭证 (含 AppSecret)
+config.yaml
+
+# QQ 聊天产生的想法 (用户私有)
+qq-inbox/
+
+# Python 缓存
+__pycache__/
