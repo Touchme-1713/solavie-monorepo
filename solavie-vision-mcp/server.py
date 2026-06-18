@@ -48,14 +48,14 @@ TTS_FORMAT = "mp3"
 TTS_BITRATE = 128000
 
 TTS_VOICES = {
-    "lively_girl":     "Lively_Girl",            # 活泼少女 ← 薇儿默认
-    "sweet_girl":      "Sweet_Girl",             # 甜美女生
-    "wise_woman":      "Wise_Woman",             # 知性女声
-    "mandarin_female": "Chinese_Mandarin_Female", # 标准普通话
-    "deep_man":        "Deep_Voice_Man",         # 深沉男声
-    "cute_boy":        "Cute_Boy",               # 可爱男生
+    "shaonv":            "female-shaonv-jingpin",   # 少女精品 ← 薇儿默认
+    "yujie":             "female-yujie-jingpin",    # 御姐精品
+    "chengshu":          "female-chengshu",         # 成熟女性
+    "xuejie":            "danya_xuejie",            # 淡雅学姐
+    "zhuchi":            "presenter_female",        # 女主持人
+    "youshengshu":       "audiobook_female_1",      # 有声书女声
 }
-TTS_DEFAULT_VOICE = "Lively_Girl"
+TTS_DEFAULT_VOICE = "female-shaonv-jingpin"
 TTS_EMOTIONS = ["happy", "sad", "angry", "calm", "fearful", "surprised"]
 TTS_MAX_AGE_HOURS = 24  # 旧文件存活上限
 
@@ -406,7 +406,7 @@ def analyze_ui(image_path: str) -> str:
 @mcp.tool()
 def speak_text(
     text: str,
-    voice_id: str = "lively_girl",
+    voice_id: str = "shaonv",
     speed: float = 1.0,
     emotion: str | None = None,
 ) -> str:
@@ -414,9 +414,8 @@ def speak_text(
 
     参数:
         text: 需要朗读的文本内容（最长 2000 字）
-        voice_id: 音色标识 - lively_girl(活泼少女)/sweet_girl(甜美女生)/
-                  wise_woman(知性女声)/mandarin_female(标准女声)/
-                  deep_man(深沉男声)/cute_boy(可爱男生)
+        voice_id: 音色标识 - shaonv(少女)/yujie(御姐)/chengshu(成熟女)/
+                  xuejie(淡雅学姐)/zhuchi(女主持)/youshengshu(有声书)
         speed: 语速 0.5~2.0，默认 1.0
         emotion: 情感 - happy/sad/angry/calm/fearful/surprised (可选)
 
