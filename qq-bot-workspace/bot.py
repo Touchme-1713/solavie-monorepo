@@ -13,6 +13,7 @@ Solavie QQ Bot — 薇儿的 QQ 化身
 
 import asyncio
 import atexit
+import json
 import os
 import signal
 import subprocess
@@ -178,7 +179,7 @@ def _ensure_user_dir(openid: str) -> Path:
 
 BOT_START_TIME = _time.time()
 
-# 指令关键词 → 处理函数名
+# 指令关键词 → 处理函数名  (精确匹配：完全相同 或 仅≤3字符浮动)
 LOCAL_TRIGGERS: dict[tuple[str, ...], str] = {
     ("在吗", "在不在", "在了吗", "在不"):                 "_greet",
     ("状态", "/status", "运行状态"):                       "_status",
@@ -186,6 +187,21 @@ LOCAL_TRIGGERS: dict[tuple[str, ...], str] = {
     ("报时", "几点了", "现在几点"):                         "_time",
     ("今天记了什么", "今天有什么记录", "今天记了啥", "今天想法"): "_today_notes",
 }
+
+# 前缀指令 → (处理函数, 参数提取方式)
+# 命中后提取前缀后面的部分作为参数传入 handler
+PREFIX_TRIGGERS: list[tuple[str, str]] = [
+    ("知识库检索：", "_kb_search"),
+    ("知识库检索:", "_kb_search"),
+    ("搜资料：",     "_kb_search"),
+    ("搜资料:",     "_kb_search"),
+]
+
+# 知识库搜索配置
+KB_SEARCH_PY  = "/Users/clstmleng/Projects/knowledge-base/scripts/search.py"
+KB_PYTHON     = "/opt/miniconda3/envs/Solavie/bin/python3"
+KB_TIMEOUT    = 30              # 向量搜索子进程超时（秒）
+KB_FILE_READ  = 600             # 读取命中文档的前 N 字符
 
 
 def _get_uptime() -> str:
@@ -290,29 +306,43 @@ class SolavieQQBot(botpy.Client):
 
     # ── 被动本地指令 ───────────────────────────────────────
 
-    def _match_local_cmd(self, text: str) -> str | None:
-        """匹配本地指令关键词，返回 handler 名或 None"""
+    def _match_local_cmd(self, text: str) -> tuple[str, str | None] | None:
+        """匹配本地指令，返回 (handler_name, param) 或 None
+        param=None 表示精确匹配，param=提取内容 表示前缀匹配"""
+        # 先试精确匹配
         for triggers, handler in LOCAL_TRIGGERS.items():
             for t in triggers:
-                if text == t or text.startswith(t) and len(text) <= len(t) + 3:
-                    return handler
+                if text == t or (text.startswith(t) and len(text) <= len(t) + 3):
+                    return (handler, None)
+        # 再试前缀匹配：提取前缀后的参数
+        for prefix, handler in PREFIX_TRIGGERS:
+            if text.startswith(prefix) and len(text) > len(prefix):
+                param = text[len(prefix):].strip()
+                if param:  # 参数不能为空
+                    return (handler, param)
         return None
 
     async def _try_local_cmd(self, message: C2CMessage, content: str,
                              is_master: bool, user_id: str) -> bool:
         """尝试本地处理；返回 True 表示已处理，False 表示需走 Claude"""
-        handler_name = self._match_local_cmd(content)
-        if handler_name is None:
+        match = self._match_local_cmd(content)
+        if match is None:
             return False
 
+        handler_name, param = match
         handler = getattr(self, handler_name, None)
         if handler is None:
             return False
 
         try:
-            # 需要 openid 的 handler 额外传入
+            # 需要 openid 的精确指令
             if handler_name in ("_today_notes",):
                 reply = handler(is_master, user_id)
+            # 知识库检索（async + param）
+            elif handler_name == "_kb_search":
+                reply = await handler(is_master, param)
+            elif param is not None:
+                reply = handler(is_master, param)
             else:
                 reply = handler(is_master)
         except Exception as e:
@@ -384,6 +414,119 @@ class SolavieQQBot(botpy.Client):
             return "今天还没有记录什么想法呢～有什么想记的吗？（´▽`ʃ♡ƪ）"
         items = "\n".join(f"  📝 {n}" for n in notes)
         return f"你的 qq-inbox 里有 {len(notes)} 条今天记录喵～\n\n{items}"
+
+    # ── 知识库检索（向量搜索 + Claude 合成回复）──────────────
+
+    async def _kb_search(self, is_master: bool, query: str) -> str:
+        """知识库语义检索: search.py → 格式化上下文 → Claude 合成回复
+
+        流程:
+          1. subprocess 调用 search.py --json 做向量搜索
+          2. 读取命中文档的前 N 字符作为上下文
+          3. 组装 prompt 调用 Claude 基于资料回复
+          4. 返回 Claude 合成结果
+        """
+        if not is_master:
+            return "知识库检索只有 Master 可以用喵～ (*/ω＼*)"
+
+        if not Path(KB_SEARCH_PY).exists():
+            return "知识库索引不存在喵…先运行 build_index.py？😥"
+
+        # Step 1: 向量搜索
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                KB_PYTHON, KB_SEARCH_PY, query,
+                "--source", "all", "--top", "3", "--json",
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            stdout, stderr = await asyncio.wait_for(
+                proc.communicate(), timeout=KB_TIMEOUT
+            )
+        except asyncio.TimeoutError:
+            return "知识库搜索超时喵…换个快点的问法试试？⏳"
+        except Exception as e:
+            _log.error(f"search.py 失败: {e}")
+            return "知识库搜索出了点问题…稍后再试喵～🔧"
+
+        if proc.returncode != 0:
+            _log.error(f"search.py 错误: {stderr.decode()[:300]}")
+            return "知识库搜索出了点问题…稍后再试喵～🔧"
+
+        try:
+            results = json.loads(stdout.decode())
+        except json.JSONDecodeError:
+            _log.error(f"search.py 输出非 JSON: {stdout.decode()[:200]}")
+            return "知识库搜索返回了奇怪的数据…再试一次？🔍"
+
+        if not results:
+            return f"知识库里没找到和「{query[:40]}」相关的内容喵～要不要换个说法试试？🤔"
+
+        # Step 2: 读取命中文件 + 格式化上下文
+        context_blocks = ["[📚 以下内容来自本地知识库，请基于资料回答]"]
+        for hit in results:
+            fp = hit.get("file_path", "")
+            title = hit.get("title", "")
+            source = hit.get("source", "")
+            if fp:
+                try:
+                    raw = Path(fp).read_text(encoding="utf-8")[:KB_FILE_READ]
+                except Exception:
+                    raw = hit.get("summary", "")[:200]
+                context_blocks.append(
+                    f"--- 📄 {title} ({source}) ---\n{raw}"
+                )
+        context = "\n\n".join(context_blocks)
+
+        # Step 3: 组装 prompt → Claude
+        claude_prompt = (
+            f"{context}\n\n"
+            f"━━━━━━━━━━━━━━━━━━━━\n"
+            f"用户搜索了知识库，提问: {query}\n"
+            "请基于上面的知识库资料简洁回答。"
+            "如果资料里没有直接答案，如实说明。"
+            "保持薇儿 (Solavie) 的语气，用 QQ 颜文字回复。"
+        )
+
+        # Step 4: 调用 Claude（复用现有逻辑，改为同步执行）
+        user_dir = _ensure_user_dir(MASTER_OPENID)
+        system_prompt = MASTER_PROMPT
+
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                CLAUDE_BIN,
+                "-p", claude_prompt,
+                "-c",
+                "--append-system-prompt", system_prompt,
+                "--output-format", "text",
+                "--permission-mode", "bypassPermissions",
+                cwd=str(user_dir),
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            stdout, stderr = await asyncio.wait_for(
+                proc.communicate(), timeout=TIMEOUT - KB_TIMEOUT - 5
+            )
+        except asyncio.TimeoutError:
+            _log.warning("知识库检索 Claude 超时")
+            return "想了太久没想出来…换个简短的问法试试喵？⏰"
+        except Exception as e:
+            _log.error(f"知识库检索 Claude 异常: {e}")
+            return "知识库检索到一半出问题了…稍后再试喵～🔧"
+
+        if proc.returncode != 0:
+            err = stderr.decode()[:300] if stderr else "未知错误"
+            _log.error(f"知识库检索 Claude 错误: {err}")
+            return "知识库检索到一半出问题了…稍后再试喵～🔧"
+
+        text = stdout.decode().strip()
+        reply = text or "（薇儿沉默了…）"
+        # 日志: 搜索结果摘要
+        hits_summary = " · ".join(
+            r.get("title", "?") for r in results[:3]
+        )
+        _log.info(f"🔍 KB检索 [{query[:40]}] → {hits_summary}")
+        return self._truncate(reply)
 
     # ── 私聊消息 ───────────────────────────────────────────
 
