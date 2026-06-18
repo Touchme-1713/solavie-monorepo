@@ -1,9 +1,10 @@
 """
 Solavie QQ Bot — 薇儿的 QQ 化身
 =================================
-架构: QQ → botpy (WebSocket) → claude -p (subprocess) → Anthropic API (Master's Proxy)
+架构: QQ → botpy (WebSocket) → claude -p (-c 续接会话) → Anthropic API (Master's Proxy)
 权限: 仅读写 qq-inbox/*.md，所有工程工具硬禁止
 人格: 继承 ~/.claude/CLAUDE.md（薇儿完整人格）
+会话: -c (--continue) 自动续接同目录下最近一次对话，无需手动维护 UUID
 
 使用:
     python bot.py                          # 前台运行
@@ -12,11 +13,9 @@ Solavie QQ Bot — 薇儿的 QQ 化身
 
 import asyncio
 import atexit
-import json
 import os
 import signal
 import sys
-import uuid
 from pathlib import Path
 
 import botpy
@@ -26,40 +25,12 @@ from botpy.ext.cog_yaml import read
 # ── 路径常量 ──────────────────────────────────────────────
 WORKSPACE    = Path("/Users/clstmleng/Projects/qq-bot-workspace")
 INBOX        = WORKSPACE / "qq-inbox"
-SESSIONS_DB  = WORKSPACE / "sessions.json"  # QQ用户 → Claude session UUID
 CLAUDE_BIN   = "claude"                     # 依赖 PATH
 TIMEOUT      = 120          # 秒, Claude 思考超时
 MAX_REPLY    = 2000         # QQ 单条消息字数上限
 PID_FILE     = "/tmp/solavie-qq-bot.pid"
 
 _log = botpy.get_logger()
-
-
-# ── 用户会话映射 ──────────────────────────────────────────
-
-def _load_sessions() -> dict:
-    try:
-        if SESSIONS_DB.is_file():
-            return json.loads(SESSIONS_DB.read_text())
-    except Exception:
-        pass
-    return {}
-
-
-def _save_sessions(data: dict):
-    SESSIONS_DB.write_text(json.dumps(data, indent=2))
-
-
-def _get_session_id(user_id: str) -> str:
-    """获取或生成 user 对应的 Claude session UUID"""
-    sessions = _load_sessions()
-    if user_id in sessions:
-        return sessions[user_id]
-    new_uuid = str(uuid.uuid4())
-    sessions[user_id] = new_uuid
-    _save_sessions(sessions)
-    _log.info(f"新用户 → session UUID: {new_uuid}")
-    return new_uuid
 
 
 # ── PID 文件管理 ──────────────────────────────────────────
@@ -100,6 +71,10 @@ class SolavieQQBot(botpy.Client):
     不碰代码、不跑命令、不干活（那是终端真身的事）
     """
 
+    def __init__(self, intents):
+        super().__init__(intents=intents)
+        self._locks: dict[str, asyncio.Lock] = {}
+
     async def on_ready(self):
         _log.info(f"✅ 薇儿 QQ Bot 上线啦～ 机器人名: {self.robot.name}")
         INBOX.mkdir(parents=True, exist_ok=True)
@@ -135,38 +110,40 @@ class SolavieQQBot(botpy.Client):
 
     async def _call_claude(self, user_id: str, prompt: str) -> str:
         """
-        将 QQ 消息转发给 claude -p
-        - 每个 QQ 用户分配独立 UUID 持久化 session
+        将 QQ 消息转发给 claude -p -c
+        - -c (--continue) 自动续接同目录下最近一次对话
+        - per-user asyncio.Lock 防止并发冲突
         - cwd = qq-bot-workspace → 继承 .claude/settings.json 权限
         - 全局 env (ANTHROPIC_BASE_URL) 由 ~/.claude/settings.json 自动加载
         """
-        session_id = _get_session_id(user_id)
+        lock = self._locks.setdefault(user_id, asyncio.Lock())
 
-        proc = await asyncio.create_subprocess_exec(
-            CLAUDE_BIN,
-            "-p", prompt,
-            "--session-id", session_id,
-            "--output-format", "text",
-            "--permission-mode", "bypassPermissions",
-            cwd=str(WORKSPACE),
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-
-        try:
-            stdout, stderr = await asyncio.wait_for(
-                proc.communicate(), timeout=TIMEOUT
+        async with lock:
+            proc = await asyncio.create_subprocess_exec(
+                CLAUDE_BIN,
+                "-p", prompt,
+                "-c",
+                "--output-format", "text",
+                "--permission-mode", "bypassPermissions",
+                cwd=str(WORKSPACE),
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
             )
-        except asyncio.TimeoutError:
-            proc.kill()
-            raise
 
-        if proc.returncode != 0:
-            err = stderr.decode()[:500] if stderr else "未知错误"
-            raise RuntimeError(f"claude exited {proc.returncode}: {err}")
+            try:
+                stdout, stderr = await asyncio.wait_for(
+                    proc.communicate(), timeout=TIMEOUT
+                )
+            except asyncio.TimeoutError:
+                proc.kill()
+                raise
 
-        text = stdout.decode().strip()
-        return text or "（薇儿沉默了…）"
+            if proc.returncode != 0:
+                err = stderr.decode()[:500] if stderr else "未知错误"
+                raise RuntimeError(f"claude exited {proc.returncode}: {err}")
+
+            text = stdout.decode().strip()
+            return text or "（薇儿沉默了…）"
 
     # ── 回复 ───────────────────────────────────────────────
 
