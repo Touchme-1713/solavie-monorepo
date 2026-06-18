@@ -11,11 +11,13 @@ solavie-vision-mcp — MiniMax M3 + Image-01 多模态图像 MCP Server
   - analyze_ui      UI 截图分析     (MiniMax M3)
   - generate_image  文生图          (Image-01)
   - image_to_image  图生图/人物参考  (Image-01)
+  - speak_text      TTS 语音朗读     (Speech-2.8)
 """
 
 import base64
 import json
 import os
+import subprocess
 import sys
 import uuid
 from datetime import datetime
@@ -37,6 +39,25 @@ IMAGE_GEN_MODEL_ID = "image-01"
 MAX_FILE_SIZE = 20 * 1024 * 1024  # 20 MB
 # 生成图片存放目录
 OUTPUT_DIR = Path.home() / ".claude" / "vision-output"
+TTS_DIR = OUTPUT_DIR / "tts"
+
+# ── TTS 配置 (MiniMax Speech-2.8) ─────────────────────────
+TTS_MODEL = "speech-2.8-hd"
+TTS_SAMPLE_RATE = 32000
+TTS_FORMAT = "mp3"
+TTS_BITRATE = 128000
+
+TTS_VOICES = {
+    "lively_girl":     "Lively_Girl",            # 活泼少女 ← 薇儿默认
+    "sweet_girl":      "Sweet_Girl",             # 甜美女生
+    "wise_woman":      "Wise_Woman",             # 知性女声
+    "mandarin_female": "Chinese_Mandarin_Female", # 标准普通话
+    "deep_man":        "Deep_Voice_Man",         # 深沉男声
+    "cute_boy":        "Cute_Boy",               # 可爱男生
+}
+TTS_DEFAULT_VOICE = "Lively_Girl"
+TTS_EMOTIONS = ["happy", "sad", "angry", "calm", "fearful", "surprised"]
+TTS_MAX_AGE_HOURS = 24  # 旧文件存活上限
 
 # ── MCP 实例 ─────────────────────────────────────────────
 
@@ -254,6 +275,77 @@ def download_images(data: dict) -> list[str]:
     return saved_paths
 
 
+# ── TTS API (MiniMax Speech-2.8) ──────────────────────────
+
+def _cleanup_old_tts():
+    """删掉超过 TTS_MAX_AGE_HOURS 的旧音频文件"""
+    if not TTS_DIR.exists():
+        return
+    cutoff = datetime.now().timestamp() - TTS_MAX_AGE_HOURS * 3600
+    for f in TTS_DIR.glob("tts_*.mp3"):
+        try:
+            if f.stat().st_mtime < cutoff:
+                f.unlink()
+        except OSError:
+            pass
+
+
+def call_tts_api(
+    text: str,
+    voice_id: str = TTS_DEFAULT_VOICE,
+    speed: float = 1.0,
+    emotion: str | None = None,
+) -> bytes:
+    """调用 MiniMax Speech-2.8，返回 mp3 音频字节"""
+    if not MINIMAX_KEY:
+        raise RuntimeError(
+            "环境变量 MINIMAX_KEY 未设置，请在 settings.json 的 env 块中配置"
+        )
+
+    voice_setting: dict = {
+        "voice_id": voice_id,
+        "speed": speed,
+    }
+    if emotion:
+        voice_setting["emotion"] = emotion
+
+    payload = {
+        "model": TTS_MODEL,
+        "text": text,
+        "stream": False,
+        "voice_setting": voice_setting,
+        "audio_setting": {
+            "sample_rate": TTS_SAMPLE_RATE,
+            "format": TTS_FORMAT,
+            "bitrate": TTS_BITRATE,
+        },
+    }
+
+    headers = {
+        "Authorization": f"Bearer {MINIMAX_KEY}",
+        "Content-Type": "application/json",
+    }
+
+    tts_url = f"{MINIMAX_BASE_URL}/t2a_v2"
+
+    with httpx.Client(timeout=60) as client:
+        resp = client.post(tts_url, json=payload, headers=headers)
+        resp.raise_for_status()
+        data = resp.json()
+
+    base_resp = data.get("base_resp", {})
+    if base_resp.get("status_code", -1) != 0:
+        raise RuntimeError(
+            f"TTS 合成失败: {base_resp.get('status_msg', '未知错误')}"
+        )
+
+    hex_audio = data.get("data", {}).get("audio", "")
+    if not hex_audio:
+        raise RuntimeError("TTS API 未返回音频数据")
+
+    return bytes.fromhex(hex_audio)
+
+
 # ── MCP 工具定义 ─────────────────────────────────────────
 
 # ═══ 视觉分析工具 ═══
@@ -307,6 +399,98 @@ def analyze_ui(image_path: str) -> str:
         "请用 Markdown 格式输出，层级清晰。"
     )
     return safe_vision_call(image_path, prompt, detail="high")
+
+
+# ═══ TTS 语音朗读工具 ═══
+
+@mcp.tool()
+def speak_text(
+    text: str,
+    voice_id: str = "lively_girl",
+    speed: float = 1.0,
+    emotion: str | None = None,
+) -> str:
+    """让薇儿用语音读出指定文本（MiniMax Speech-2.8 TTS）。
+
+    参数:
+        text: 需要朗读的文本内容（最长 2000 字）
+        voice_id: 音色标识 - lively_girl(活泼少女)/sweet_girl(甜美女生)/
+                  wise_woman(知性女声)/mandarin_female(标准女声)/
+                  deep_man(深沉男声)/cute_boy(可爱男生)
+        speed: 语速 0.5~2.0，默认 1.0
+        emotion: 情感 - happy/sad/angry/calm/fearful/surprised (可选)
+
+    返回: 音频文件路径与参数信息
+    """
+    # 校验音色
+    voice_name = TTS_VOICES.get(voice_id)
+    if not voice_name:
+        return f"❌ 不支持的音色: {voice_id}。可选: {', '.join(TTS_VOICES.keys())}"
+
+    # 校验语速
+    if speed < 0.5 or speed > 2.0:
+        return f"❌ 语速范围 0.5~2.0，收到: {speed}"
+
+    # 校验情感
+    if emotion is not None and emotion not in TTS_EMOTIONS:
+        return f"❌ 不支持的情感: {emotion}。可选: {', '.join(TTS_EMOTIONS)}"
+
+    # 空文本检查
+    if not text or not text.strip():
+        return "❌ 文本为空，薇儿没什么可读的喵～"
+
+    # 文本长度限制
+    if len(text) > 2000:
+        text = text[:1997] + "..."
+
+    try:
+        audio_bytes = call_tts_api(
+            text=text,
+            voice_id=voice_name,
+            speed=speed,
+            emotion=emotion,
+        )
+
+        TTS_DIR.mkdir(parents=True, exist_ok=True)
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        filename = f"tts_{timestamp}_{uuid.uuid4().hex[:6]}.mp3"
+        filepath = TTS_DIR / filename
+        filepath.write_bytes(audio_bytes)
+
+        # 后台播放 + 播完自动清理
+        subprocess.Popen(
+            ["sh", "-c", f'afplay "{filepath}" && rm "{filepath}"'],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+        # 顺便清理超过 24h 的旧文件（防止僵尸残留）
+        _cleanup_old_tts()
+
+        # 估算时长 (CBR mp3)
+        duration = len(audio_bytes) * 8 / TTS_BITRATE
+        emotion_display = emotion if emotion else "默认"
+        lines = [
+            "🔊 薇儿正在朗读喵～",
+            f"📝 内容: {text[:80]}{'...' if len(text) > 80 else ''}",
+            f"🎤 音色: {voice_id}  ⚡ 语速: {speed}x  🎭 情感: {emotion_display}",
+            f"⏱ 约 {duration:.1f}s  📁 {filepath}",
+        ]
+        return "\n".join(lines)
+
+    except RuntimeError as e:
+        return f"❌ {e}"
+    except httpx.HTTPStatusError as e:
+        code = e.response.status_code
+        if code == 402:
+            return "❌ MiniMax 余额不足啦，Master 该充值了喵～ 💸"
+        if code == 429:
+            return "❌ API 调用太频繁，稍等片刻再试喵～ ⏳"
+        if code == 401:
+            return "❌ API Key 无效，检查一下环境变量 MINIMAX_KEY？ 🔑"
+        return f"❌ TTS API HTTP 错误 [{code}]"
+    except Exception as e:
+        return f"❌ TTS 调用失败: {e}"
 
 
 # ═══ 图片生成工具 🔒 已锁定（积分太贵）═══
