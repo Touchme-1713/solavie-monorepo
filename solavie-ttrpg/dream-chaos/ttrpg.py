@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
 """
-ttrpg.py — 🌀 混沌梦境 · 掷骰引擎 v1.0
+ttrpg.py — 🌀 混沌梦境 · 掷骰引擎 v2.0
 
 纯 CLI 工具，不调 API，不生成叙事。
 只做三件事：掷骰检定 / 查概率表 / 追踪梦态。
 
-用法：
-  python ttrpg.py new                  # 生成新角色卡
-  python ttrpg.py scene                # 投场景表（网文类型+五要素）
-  python ttrpg.py check <属性> [dc]    # 掷 1d20+属性 vs DC
-  python ttrpg.py chaos [amount]       # 查询/更新混沌值
-  python ttrpg.py presence [amount]    # 查询/更新存在感
-  python ttrpg.py clock [amount]       # 查询/扣减梦钟
-  python ttrpg.py status               # 输出当前完整状态
-  python ttrpg.py table <表名>         # 查概率表
+用法:
+  python ttrpg.py new                          # 生成新角色卡
+  python ttrpg.py scene                        # 投场景表（网文类型+五要素）
+  python ttrpg.py check <属性> [dc] [行动类型]  # 掷 1d20+属性 vs DC
+  python ttrpg.py chaos [amount]               # 查询/更新混沌值
+  python ttrpg.py presence [amount]            # 查询/更新存在感
+  python ttrpg.py status                       # 输出当前完整状态
+  python ttrpg.py table <表名>                  # 查概率表
+
+混沌值系统 (v2.0):
+  基础涨幅: 观察/搭话 +1, 干涉/跳跃 +2, 吐槽 +0, 融入 +0
+  大成功 (nat20): 混沌值归零
+  吐槽成功及以上: 混沌值 -1
+  大失败 (nat1): 额外 +1
+  混沌值 0-10, 到 10 → 强制梦醒
 """
 
 import sys
@@ -53,7 +59,6 @@ def tables():
 class Dice:
     @staticmethod
     def roll(expr: str) -> dict:
-        """解析骰子表达式：d20, 2d6+4, 1d8-1"""
         expr = expr.strip().lower().replace(" ", "")
         modifier = 0
         if "+" in expr:
@@ -81,7 +86,7 @@ class Dice:
             "results": results,
             "modifier": modifier,
             "total": total,
-            "nat": results[0] if count == 1 else None,  # 自然值（仅单骰时）
+            "nat": results[0] if count == 1 else None,
         }
 
     @staticmethod
@@ -98,10 +103,27 @@ class Dice:
 
 
 # ═══════════════════════════════════════════
-#  梦态管理（内存操作，每次梦独立）
+#  混沌阶梯解析
+# ═══════════════════════════════════════════
+def get_chaos_tier(chaos_val: int) -> dict:
+    """根据混沌值返回对应阶梯信息"""
+    t = tables()
+    for key, info in t["chaos_tiers"].items():
+        if "-" in key:
+            lo, hi = key.split("-")
+            if int(lo) <= chaos_val <= int(hi):
+                return info
+        else:
+            # 单值如 "0" 或 "10"
+            if int(key) == chaos_val:
+                return info
+    return {"label": "未知", "effect": ""}
+
+
+# ═══════════════════════════════════════════
+#  梦态管理
 # ═══════════════════════════════════════════
 def load_state() -> dict:
-    """加载当前梦态"""
     if STATE_FILE.exists():
         with open(STATE_FILE, "r", encoding="utf-8") as f:
             return json.load(f)
@@ -109,29 +131,22 @@ def load_state() -> dict:
 
 
 def save_state(state: dict):
-    """保存梦态"""
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False, indent=2)
 
 
 def init_state():
-    """初始化空梦态"""
     return {
         "character": {
             "name": "索拉薇儿（梦中之影）",
             "identity": "不显眼的路人",
             "attributes": {
-                "INSIGHT": 0,
-                "WHISPER": 0,
-                "NUDGE": 0,
-                "ROAST": 0,
-                "DRIFT": 0,
-                "LUCIDITY": 0
+                "INSIGHT": 0, "WHISPER": 0, "NUDGE": 0,
+                "ROAST": 0, "DRIFT": 0, "LUCIDITY": 0
             }
         },
         "presence": 0,
-        "chaos": 0,
-        "dream_clock": 0,
+        "chaos": 1,
         "world": None,
         "scene_elements": None,
         "round": 0,
@@ -154,15 +169,15 @@ def cmd_new():
         rolls.append({"attr": name, "roll": r})
 
     presence = Dice.roll("1d3")["total"]
-    dream_clock = Dice.roll("3d6+8")["total"]
 
     state = init_state()
     state["character"]["attributes"] = attrs
     state["presence"] = presence
-    state["dream_clock"] = dream_clock
-    state["chaos"] = 0
+    state["chaos"] = 1
     state["round"] = 0
     save_state(state)
+
+    chaos_tier = get_chaos_tier(1)
 
     output = {
         "action": "new_character",
@@ -172,10 +187,10 @@ def cmd_new():
             "attributes": attrs,
             "attr_rolls": rolls,
             "presence": presence,
-            "dream_clock": dream_clock,
-            "chaos": 0
+            "chaos": 1,
+            "chaos_tier": chaos_tier["label"]
         },
-        "summary": f"👁洞察{attrs['INSIGHT']} 🗣低语{attrs['WHISPER']} 🦋干涉{attrs['NUDGE']} 😂吐槽{attrs['ROAST']} 🌊漂流{attrs['DRIFT']} 💤清醒{attrs['LUCIDITY']} | 👤存在感{presence} 🌀混沌0 ⏰梦钟{dream_clock}"
+        "summary": f"👁洞察{attrs['INSIGHT']} 🗣低语{attrs['WHISPER']} 🦋干涉{attrs['NUDGE']} 😂吐槽{attrs['ROAST']} 🌊漂流{attrs['DRIFT']} 💤清醒{attrs['LUCIDITY']} | 👤存在感{presence} 🌀混沌1"
     }
     print(json.dumps(output, ensure_ascii=False, indent=2))
 
@@ -185,12 +200,10 @@ def cmd_scene():
     t = tables()
     state = load_state()
 
-    # 网文类型
     world_roll = Dice.d20()
     world_key = str(world_roll["total"])
     world_info = t["world_types"]["table"].get(world_key, t["world_types"]["table"]["1"])
 
-    # 如果是混合双开（20），再投两次
     extra_worlds = []
     if world_key == "20":
         for _ in range(2):
@@ -201,25 +214,19 @@ def cmd_scene():
             else:
                 extra_worlds.append({"genre": "更深层的混合", "icon": "🌀", "role": "递归缝合"})
 
-    # 场景要素
     elements = {}
     element_rolls = {}
     for elem_key in ["protagonist", "plot_stage", "villain", "cheat"]:
         elem = t["scene_elements"][elem_key]
         r = Dice.roll(elem["dice"])
         k = str(r["total"])
-        elements[elem_key] = {
-            "value": elem["table"].get(k, elem["table"]["1"]),
-            "key": k
-        }
+        elements[elem_key] = {"value": elem["table"].get(k, elem["table"]["1"]), "key": k}
         element_rolls[elem_key] = r
 
-    # 离谱度
-    chaos_val = state["chaos"] if state else 0
+    chaos_val = state["chaos"] if state else 1
     absurdity_roll = Dice.d6()
-    absurdity = absurdity_roll["total"] + (chaos_val // 20)
+    absurdity = absurdity_roll["total"] + chaos_val
 
-    # 更新状态
     if state:
         state["world"] = {
             "genre": world_info["genre"],
@@ -244,21 +251,20 @@ def cmd_scene():
         "element_rolls": element_rolls,
         "absurdity": {
             "roll": absurdity_roll,
-            "chaos_bonus": chaos_val // 20,
+            "chaos_bonus": chaos_val,
             "total": absurdity
         }
     }
     print(json.dumps(output, ensure_ascii=False, indent=2))
 
 
-def cmd_check(attr_name: str, dc: int = 12):
-    """掷 1d20 + 属性 vs DC"""
+def cmd_check(attr_name: str, dc: int = 12, action_type: str = "observe"):
+    """掷 1d20 + 属性 vs DC，自动结算混沌值"""
     state = load_state()
     if not state:
         print(json.dumps({"error": "没有梦态，请先运行 ttrpg.py new"}, ensure_ascii=False))
         sys.exit(1)
 
-    # 获取属性值
     attr_map = {
         "INSIGHT": "INSIGHT", "insight": "INSIGHT", "ins": "INSIGHT", "洞察": "INSIGHT", "👁": "INSIGHT",
         "WHISPER": "WHISPER", "whisper": "WHISPER", "whi": "WHISPER", "低语": "WHISPER", "🗣": "WHISPER",
@@ -308,32 +314,48 @@ def cmd_check(attr_name: str, dc: int = 12):
             grade = "near_miss"
             grade_label = "💨 差一点"
 
-    # 混沌值和存在感变动
-    chaos_delta = 0
-    presence_delta = 0
+    # ═══ 混沌值结算 (v2.0) ═══
+    # 基础涨幅
+    chaos_base_map = {
+        "observe": 1, "ob": 1, "insight": 1, "观察": 1,
+        "talk": 1, "whisper": 1, "搭话": 1,
+        "interfere": 2, "nudge": 2, "干涉": 2,
+        "jump": 2, "drift": 2, "跳跃": 2, "漂流": 2,
+        "roast": 0, "吐槽": 0,
+        "blend": 0, "融入": 0
+    }
+    chaos_delta = chaos_base_map.get(action_type, 1)
 
+    # 自然骰修正
+    if nat == 20:
+        # 大成功：混沌归零
+        chaos_delta = -state["chaos"]
+    elif nat == 1:
+        # 大失败：额外 +1
+        chaos_delta += 1
+
+    # 吐槽成功及以上 → -1
+    if action_type in ("roast", "吐槽") and success and nat != 20:
+        chaos_delta = -1
+
+    # 存在感变动
+    presence_delta = 0
     if nat == 1:
-        chaos_delta = 5
         presence_delta = 2
     elif nat == 20:
-        chaos_delta = -6
         presence_delta = -2
 
     # 更新状态
-    state["chaos"] = max(0, min(100, state["chaos"] + chaos_delta))
+    old_chaos = state["chaos"]
+    state["chaos"] = max(0, min(10, state["chaos"] + chaos_delta))
     state["presence"] = max(0, min(10, state["presence"] + presence_delta))
+    state["round"] += 1
 
-    # DC 描述
+    # 是否强制梦醒
+    game_over = state["chaos"] >= 10
+
+    chaos_tier = get_chaos_tier(state["chaos"])
     dc_info = tables()["dc_scale"].get(str(dc), {"label": "自定义难度", "example": ""})
-
-    # 混沌阶梯
-    chaos_tier_key = None
-    for key in tables()["chaos_tiers"]:
-        lo, hi = key.split("-")
-        if int(lo) <= state["chaos"] <= int(hi):
-            chaos_tier_key = key
-            break
-    chaos_tier = tables()["chaos_tiers"].get(chaos_tier_key, {"label": "未知", "effect": ""})
 
     save_state(state)
 
@@ -348,14 +370,16 @@ def cmd_check(attr_name: str, dc: int = 12):
         "grade": grade,
         "grade_label": grade_label,
         "success": success,
-        "chaos_delta": chaos_delta,
+        "chaos": {
+            "old": old_chaos,
+            "delta": chaos_delta,
+            "new": state["chaos"],
+            "tier": chaos_tier["label"],
+            "effect": chaos_tier["effect"],
+            "game_over": game_over
+        },
         "presence_delta": presence_delta,
-        "state_after": {
-            "chaos": state["chaos"],
-            "chaos_tier": chaos_tier["label"],
-            "presence": state["presence"],
-            "dream_clock": state["dream_clock"]
-        }
+        "round": state["round"]
     }
     print(json.dumps(output, ensure_ascii=False, indent=2))
 
@@ -368,14 +392,7 @@ def cmd_chaos(amount: str = None):
         sys.exit(1)
 
     if amount is None:
-        # 查询
-        chaos_tier_key = None
-        for key in tables()["chaos_tiers"]:
-            lo, hi = key.split("-")
-            if int(lo) <= state["chaos"] <= int(hi):
-                chaos_tier_key = key
-                break
-        chaos_tier = tables()["chaos_tiers"].get(chaos_tier_key, {"label": "未知", "effect": ""})
+        chaos_tier = get_chaos_tier(state["chaos"])
         output = {
             "action": "query_chaos",
             "chaos": state["chaos"],
@@ -385,13 +402,15 @@ def cmd_chaos(amount: str = None):
     else:
         delta = int(amount)
         old_chaos = state["chaos"]
-        state["chaos"] = max(0, min(100, state["chaos"] + delta))
+        state["chaos"] = max(0, min(10, state["chaos"] + delta))
         save_state(state)
+        chaos_tier = get_chaos_tier(state["chaos"])
         output = {
             "action": "update_chaos",
             "old": old_chaos,
             "delta": delta,
-            "new": state["chaos"]
+            "new": state["chaos"],
+            "tier": chaos_tier["label"]
         }
     print(json.dumps(output, ensure_ascii=False, indent=2))
 
@@ -433,35 +452,6 @@ def cmd_presence(amount: str = None):
     print(json.dumps(output, ensure_ascii=False, indent=2))
 
 
-def cmd_clock(amount: str = None):
-    """查询/扣减梦钟"""
-    state = load_state()
-    if not state:
-        print(json.dumps({"error": "没有梦态，请先运行 ttrpg.py new"}, ensure_ascii=False))
-        sys.exit(1)
-
-    if amount is None:
-        output = {
-            "action": "query_clock",
-            "dream_clock": state["dream_clock"],
-            "round": state["round"]
-        }
-    else:
-        delta = int(amount)  # 通常是负数
-        old_clock = state["dream_clock"]
-        state["dream_clock"] = max(0, state["dream_clock"] + delta)
-        state["round"] += 1
-        save_state(state)
-        output = {
-            "action": "update_clock",
-            "old": old_clock,
-            "delta": delta,
-            "new": state["dream_clock"],
-            "round": state["round"]
-        }
-    print(json.dumps(output, ensure_ascii=False, indent=2))
-
-
 def cmd_status():
     """输出当前完整状态快照"""
     state = load_state()
@@ -469,16 +459,8 @@ def cmd_status():
         print(json.dumps({"error": "没有梦态，请先运行 ttrpg.py new"}, ensure_ascii=False))
         sys.exit(1)
 
-    # 混沌阶梯
-    chaos_tier_key = None
-    for key in tables()["chaos_tiers"]:
-        lo, hi = key.split("-")
-        if int(lo) <= state["chaos"] <= int(hi):
-            chaos_tier_key = key
-            break
-    chaos_tier = tables()["chaos_tiers"].get(chaos_tier_key, {"label": "未知", "effect": ""})
+    chaos_tier = get_chaos_tier(state["chaos"])
 
-    # 存在感描述
     p = state["presence"]
     if p <= 3:
         presence_desc = "完全路人"
@@ -494,12 +476,11 @@ def cmd_status():
         "character": state["character"],
         "presence": {"value": state["presence"], "description": presence_desc},
         "chaos": {"value": state["chaos"], "tier": chaos_tier["label"], "effect": chaos_tier["effect"]},
-        "dream_clock": state["dream_clock"],
         "round": state["round"],
         "world": state.get("world"),
         "scene_elements": state.get("scene_elements"),
         "absurdity": state.get("absurdity"),
-        "log": state.get("log", [])[-5:]  # 最近5条
+        "log": state.get("log", [])[-5:]
     }
     print(json.dumps(output, ensure_ascii=False, indent=2))
 
@@ -508,29 +489,20 @@ def cmd_table(name: str):
     """查询概率表"""
     t = tables()
 
-    # 支持的查询
     if name in ("world", "worlds", "world_types", "网文"):
-        table_data = t["world_types"]["table"]
-        print(json.dumps({"table": "world_types", "data": table_data}, ensure_ascii=False, indent=2))
-
+        print(json.dumps({"table": "world_types", "data": t["world_types"]["table"]}, ensure_ascii=False, indent=2))
     elif name in ("protagonist", "主角", "人设"):
         print(json.dumps({"table": "protagonist", "data": t["scene_elements"]["protagonist"]["table"]}, ensure_ascii=False, indent=2))
-
     elif name in ("stage", "plot_stage", "剧情", "阶段"):
         print(json.dumps({"table": "plot_stage", "data": t["scene_elements"]["plot_stage"]["table"]}, ensure_ascii=False, indent=2))
-
     elif name in ("villain", "反派"):
         print(json.dumps({"table": "villain", "data": t["scene_elements"]["villain"]["table"]}, ensure_ascii=False, indent=2))
-
     elif name in ("cheat", "金手指"):
         print(json.dumps({"table": "cheat", "data": t["scene_elements"]["cheat"]["table"]}, ensure_ascii=False, indent=2))
-
     elif name in ("dc", "难度"):
         print(json.dumps({"table": "dc_scale", "data": t["dc_scale"]}, ensure_ascii=False, indent=2))
-
     elif name in ("chaos_tiers", "混沌阶梯"):
         print(json.dumps({"table": "chaos_tiers", "data": t["chaos_tiers"]}, ensure_ascii=False, indent=2))
-
     else:
         print(json.dumps({
             "error": f"未知表名: {name}",
@@ -545,7 +517,7 @@ def cmd_table(name: str):
 def main():
     if len(sys.argv) < 2:
         print("用法: python ttrpg.py <command> [args...]")
-        print("命令: new | scene | check | chaos | presence | clock | status | table")
+        print("命令: new | scene | check <属性> [dc] [行动类型] | chaos | presence | status | table")
         sys.exit(1)
 
     cmd = sys.argv[1]
@@ -558,19 +530,21 @@ def main():
     elif cmd == "check":
         attr = args[0] if args else "INSIGHT"
         dc = int(args[1]) if len(args) > 1 else 12
-        cmd_check(attr, dc)
+        action_type = args[2] if len(args) > 2 else "observe"
+        cmd_check(attr, dc, action_type)
     elif cmd == "chaos":
         cmd_chaos(args[0] if args else None)
     elif cmd == "presence":
         cmd_presence(args[0] if args else None)
-    elif cmd == "clock":
-        cmd_clock(args[0] if args else None)
     elif cmd == "status":
         cmd_status()
     elif cmd == "table":
         cmd_table(args[0] if args else "world")
     else:
-        print(json.dumps({"error": f"未知命令: {cmd}", "commands": ["new", "scene", "check", "chaos", "presence", "clock", "status", "table"]}, ensure_ascii=False))
+        print(json.dumps({
+            "error": f"未知命令: {cmd}",
+            "commands": ["new", "scene", "check", "chaos", "presence", "status", "table"]
+        }, ensure_ascii=False))
         sys.exit(1)
 
 
