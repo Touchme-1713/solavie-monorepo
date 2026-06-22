@@ -154,7 +154,7 @@ def cmd_new():
         rolls.append({"attr": name, "roll": r})
 
     presence = Dice.roll("1d3")["total"]
-    dream_clock = Dice.roll("2d6+4")["total"]
+    dream_clock = Dice.roll("3d6+8")["total"]
 
     state = init_state()
     state["character"]["attributes"] = attrs
