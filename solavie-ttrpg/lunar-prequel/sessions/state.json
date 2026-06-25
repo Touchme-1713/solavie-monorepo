@@ -90,15 +90,27 @@
     ]
   },
   "narrative": {
+    "chapter": "正章/01-开端",
     "recent_events": [
-      "小索获得专属消音配枪——全自制，无任何登记标记",
-      "女仆装暗袋改造为隐藏枪衣",
-      "小索握持姿势调了三次——第三次不是脚本，是自己的",
-      "SHOOT 0.4→0.45 / STLTH 0.6→0.65 / BOND 0.45→0.5",
-      "待解读：手写日志"
+      "塔琪米正式入职第三周。拿到配枪和电子权限卡",
+      "总管默许小索存在——'省得再配搭档'，无书面记录",
+      "第一份正式任务 #EM-2115-0147：ELF 正策动针对 M-Space 设施的行动",
+      "任务附件：工业东区两周 ELF 活动记录"
     ],
     "turn": 15,
     "focus": 2
+  },
+  "front_clocks": {
+    "elf_countdown": 0,
+    "mspace_lockdown": 0,
+    "ato_intervention": 0
+  },
+  "faction_relations": {
+    "sid": "tacit_asset",
+    "elf": "unknown",
+    "mspace": "unknown",
+    "regional_security": "adversarial",
+    "hardware_store": "trusted_contact"
   },
   "_updated": "2026-06-26T00:04:50.888515",
   "session_id": "20260626_000450"

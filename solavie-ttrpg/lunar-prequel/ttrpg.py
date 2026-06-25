@@ -108,12 +108,15 @@ def default_state():
             "money": ch["money"],
             "inventory": dict(ch["default_inventory"]),
             "relationships": {k: dict(v) for k, v in ch["default_relationships"].items()},
+            "skills": {},
+            "stress": 0,
         },
         "solavie": {
             "coefficients": {k: v["value"] for k, v in c["coefficients"].items()},
             "loyalty": comp["loyalty"],
             "mood": comp["mood"],
             "mood_mod": comp["mood_mod"],
+            "blue_fluid": 100,
         },
         "quests": {
             "active": None,
@@ -123,10 +126,22 @@ def default_state():
             "history": [],
         },
         "narrative": {
+            "chapter": "",
             "recent_events": [],
             "full_log": [],
             "turn": c["scene"]["starting_turn"],
             "focus": 0,
+        },
+        "front_clocks": {
+            "elf_countdown": 0,
+            "mspace_lockdown": 0,
+            "ato_intervention": 0,
+        },
+        "faction_relations": {
+            "sid": "tacit_asset",
+            "elf": "unknown",
+            "mspace": "unknown",
+            "regional_security": "adversarial",
         },
     }
 
@@ -136,7 +151,20 @@ def load_state():
     sessions_dir.mkdir(parents=True, exist_ok=True)
     if state_file.exists():
         with open(state_file, "r", encoding="utf-8") as f:
-            return json.load(f)
+            state = json.load(f)
+        # 懒初始化 v2.0 新字段（兼容旧存档）
+        state.setdefault("front_clocks", {
+            "elf_countdown": 0, "mspace_lockdown": 0, "ato_intervention": 0,
+        })
+        state.setdefault("faction_relations", {
+            "sid": "tacit_asset", "elf": "unknown",
+            "mspace": "unknown", "regional_security": "adversarial",
+        })
+        state["character"].setdefault("skills", {})
+        state["character"].setdefault("stress", 0)
+        state["solavie"].setdefault("blue_fluid", 100)
+        state["narrative"].setdefault("chapter", "")
+        return state
     return default_state()
 
 
@@ -749,6 +777,24 @@ def cmd_scene(args):
             lines.append("亲密：Lv.0 ⚠️ 事件待响应！")
 
     lines.append(f"回合数：{narr['turn']}")
+
+    # 章节 + Front 时钟（v2.0）
+    chapter = narr.get("chapter", "")
+    if chapter:
+        lines.append(f"章节：{chapter}")
+
+    clocks = state.get("front_clocks", {})
+    if clocks:
+        clock_names = {
+            "elf_countdown": "ELF倒计时",
+            "mspace_lockdown": "M-Space封锁",
+            "ato_intervention": "区安部介入",
+        }
+        clock_parts = []
+        for ck, cv in clocks.items():
+            name = clock_names.get(ck, ck)
+            clock_parts.append(f"{name}={cv}")
+        lines.append(f"时钟：{' | '.join(clock_parts)}")
 
     print("\n".join(lines))
 
