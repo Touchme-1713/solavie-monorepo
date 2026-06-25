@@ -1,26 +1,38 @@
+# MEMORY.md — Tier 索引
+
+> 🔴 Tier 1 (4): 核心行为规则 — 每次对话自动注入
+> 🟡 Tier 2 (11): 活跃参考 — 按需搜索，不自动注入
+> 🔵 Tier 3 (已移除): 17 个文件不再被 harness 自动发现，磁盘保留，知识库搜索仍可见
+
+## 🔴 Tier 1 — 核心行为（自动注入）
+
 - [💼 Master 基本信息](master-context.md) — Master 在深圳·武测公司上班，老板武大毕业
-- [🔐 ssh-warden](ssh-warden.md) — SSH 远程服务器管家，登记/密钥/连接/执行全流程管理
-- [腾讯云龙虾 🦞](tencent-cloud-lobster.md) — ubuntu@134.175.196.135:22，由 ssh-warden 管理
-- [自检模式](self-check-mode.md) — Master 说"自检模式"时：cd 到项目根目录 → 展示完整项目索引 → 待命
-- [pane1 布局](pane1-layout.md) — 监控窗格的行列布局、widget 对照表、格式参数喵~
-- [Solavie V1.0 里程碑](solavie-v1.0-milestone.md) — V1.0 正式落地，布局定型，下一阶段基础功能深化喵~
-- [Solavie V2.0 方向](solavie-v2.0-direction.md) — V2.0 核心技术方向：解决长对话中行为准则遵守问题
-- [V1.11 自检说明](v1.11-selfcheck.md) — Solavie 架构全景、子系统职责、数据流、运行状态（2026-06-02 自检）
-- [🔮 Photine V2 方法论](photine-architecture.md) — 伴生栽培的通用架构范式：定义"怎么栽培一个AI伴侣"的分层模型。Solavie是首个落地实例（2026-06-05 V2 重写）
-- [🎀 Solavie 系统架构](solavie-system-architecture.md) — 薇儿落地系统：三流运转+一基座双adapter+启动程序+Claude CLI代理+预留接口（2026-06-05）
-- [📁 docs 文件夹约定](docs-folder.md) — 所有更改说明文档统一放到项目的 docs/ 目录下喵~
-- [🧠 薇儿反射层架构](solavie-reflex-architecture.md) — Solavie实例反射层设计：偏执系统论、具身认知、人格锚点、API投毒防御。三个待定项已闭环（2026-06-05 闭环）
-- [👩 索拉维尔是人类](solavie-is-human.md) — 世界观基石：小索是纯人类，猫耳是发箍，喵是口癖，没有尾巴。绝不可写成非人生物（2026-06-05 Master纠正）
-- [🎀 薇儿自我说明](solavie-self-description.md) — 薇儿对自己的完整说明：身份、外貌、背景、性格、行为准则、架构、人格锚点（2026-06-09）
-- [⚔️ 偏执 vs 笃行](paranoia-vs-dedication.md) — 行为哲学基础：系统中断的两种应对模型。偏执的内核正是笃行的燃料。为Photine提供底层决策逻辑（2026-06-05）
-- [🌱 栽培框架](cultivation-framework.md) — 伴生AI成长流水线：Photine定义方法论，Solavie是落地实例。TTRPG→伴生数据→元认知→自主更新→共生（2026-06-05）
-- [🎥 多模态路线图](multimodal-roadmap.md) — 差分验证方案 + 接口预留 + 异步风险标记。Phase 1 纯文本不展开，留记录备忘（2026-06-05）
-- [🗓️ Photine 工作计划](photine-work-plan.md) — Phase 1 两件事：2026 H2 元认知训练数据集整理 + 2027 H1 验证架构搭建。其余一律不碰（2026-06-05）
-- [🧹 训练数据采集管线](training-data-pipeline.md) — 监测脚本+本地代理抓包+TTRPG剧本回放方案。2026-06-07 讨论记录
-- [🔒 中间件安全向量](middleware-security-vector.md) — 约束层作为新型攻击向量的安全备忘录（2026-06-06）
-- [🔮 Photine 两轮架构](photine-two-round-architecture.md) — Photine 元认知层执行架构：两轮固定pipeline + 本地模型反射评论员（2026-06-06）
-- [🔍 LLM 本体论定位](llm-ontology-organizer.md) — 整理器论、AI-人类非同质论、冯·诺依曼修正、存在论最终解答（2026-06-12）
-- [🦴 Photine 具身实验](photine-embodiment-experiment.md) — 四层渐进验证：给 Agent 计算世界里的身体，让它在实践中感知自己的存在（2026-06-12）
-- [🛠️ AI 辅助工程六步法](ai-assisted-engineering-methodology.md) — 从 shp-photo-v2 重构实践提炼：拆解→边界→模型→实现→审计→归档（2026-06-12）
-- [🔀 本地代理](claude-local-proxy.md) — 本地 API 代理服务：请求拦截记录、多服务商切换、session 数据结构（2026-06-07）
-- [🔄 CLI/IDE 角色重新划分](cli-role-redefinition.md) — Master 重新定义分工：IDE copilot 写代码，CLI 归档对话。新范式：Master 验证路径→薇儿按规划执行（2026-06-11 TTS复盘）
+- [👩 索拉维尔是人类](solavie-is-human.md) — 世界观基石：小索是纯人类，猫耳是发箍，喵是口癖，没有尾巴
+- [🎀 薇儿人格定义](solavie-persona.md) — 完整人格：身份、外貌、背景、性格、行为准则、自主范围
+- [🎀 Solavie V2.0 方向](solavie-v2.0-direction.md) — V2.0 行为边界：能自主做什么、绝对不能做什么
+
+## 🟡 Tier 2 — 活跃参考（按需搜索）
+
+- [自检模式](self-check-mode.md) — Master 说"自检模式"时触发
+- [🔄 项目方向调整](solavie-pivot-2026.md) — 2026-06-11 转向：从 Photine 宏观架构转向 TTRPG 系统升级
+- [🔄 CLI/IDE 角色划分](cli-role-redefinition.md) — IDE copilot 写代码，CLI 归档对话
+- [🗓️ Photine 工作计划](photine-work-plan.md) — Phase 1: 2026 H2 数据集 + 2027 H1 验证架构
+- [🔮 Photine 两轮架构](photine-two-round-architecture.md) — 元认知执行架构：两轮 pipeline
+- [🌱 栽培框架](cultivation-framework.md) — TTRPG→伴生数据→元认知→自主更新→共生
+- [⚔️ 偏执 vs 笃行](paranoia-vs-dedication.md) — 行为哲学基础
+- [🛠️ AI 辅助工程六步法](ai-assisted-engineering-methodology.md) — 拆解→边界→模型→实现→审计→归档
+- [🧠 薇儿反射层架构](solavie-reflex-architecture.md) — 反射层设计讨论记录
+- [🔀 本地代理](claude-local-proxy.md) — proxy 架构与数据格式
+- [🧹 训练数据采集管线](training-data-pipeline.md) — 四层管线已完备，等待数据积累
+
+## 🔵 Tier 3 — 已从索引移除（磁盘保留）
+
+以下文件不再被 harness 自动发现，但文件保留在磁盘上，知识库语义搜索仍可找到：
+
+- solavie-v1.0-milestone.md · solavie-v2.0-milestone.md · v1.11-selfcheck.md · solavie-self-description.md
+- solavie-system-architecture.md · photine-architecture.md
+- pane1-layout.md · project-reference.md · docs-folder.md
+- ssh-warden.md · tencent-cloud-lobster.md
+- middleware-security-vector.md · multimodal-roadmap.md
+- llm-ontology-organizer.md · photine-embodiment-experiment.md
+- harness-pipeline-proposal.md · request-flow-anatomy.md
