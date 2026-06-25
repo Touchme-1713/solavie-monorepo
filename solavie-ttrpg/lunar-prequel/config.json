@@ -2,8 +2,127 @@
   "_meta": {
     "name": "广寒二号前传 · 灰烬纪元",
     "id": "lunar-prequel",
-    "version": "0.1",
+    "version": "0.2",
     "description": "2115年，ATO探员塔琪米奉命调查ELF组织。但他在废品堆里找到的东西，比任何案件都更值得活。"
+  },
+  "system": {
+    "dice_core": "d10",
+    "formula": "D10 + STAT + SKILL vs DV",
+    "cost_gradient": true,
+    "_note": "v2.0 新检定系统。旧乘法公式废弃。"
+  },
+  "skills": {
+    "SHOOT": {
+      "name": "射击", "emoji": "🎯", "stat": "DEX",
+      "subskills": ["手枪", "步枪", "霰弹枪", "冲锋枪"],
+      "base": 2
+    },
+    "STLTH": {
+      "name": "潜行", "emoji": "🥷", "stat": "DEX",
+      "subskills": ["隐匿", "盗窃", "尾随"],
+      "base": 3
+    },
+    "PERCP": {
+      "name": "感知", "emoji": "👁️", "stat": "WIS",
+      "subskills": ["侦查", "设备诊断", "信号分析"],
+      "base": 4
+    },
+    "NURSE": {
+      "name": "护理", "emoji": "💊", "stat": "INT",
+      "subskills": ["急救", "手术", "合成人维修"],
+      "base": 1
+    },
+    "TALK": {
+      "name": "交涉", "emoji": "💬", "stat": "CHA",
+      "subskills": ["说服", "恐吓", "套话"],
+      "base": 1
+    },
+    "BOND": {
+      "name": "羁绊", "emoji": "💖", "stat": "CHA",
+      "subskills": ["安抚", "共鸣", "指令"],
+      "base": 1
+    },
+    "_note": "角色技能继承自旧系数值: coef×5 取整。初始值由 config 定义, 成长通过训练系统。"
+  },
+  "archetypes": {
+    "normal": {
+      "name": "普通",
+      "hp_base": 10,
+      "armor_sp": [0, 0],
+      "weapon_tier": "none",
+      "tag_limit": 0,
+      "note": "平民、文职人员、底层成员"
+    },
+    "light": {
+      "name": "轻装",
+      "hp_base": 15,
+      "armor_sp": [1, 2],
+      "weapon_tier": "sidearm",
+      "tag_limit": 1,
+      "allowed_templates": ["pistol", "smg"],
+      "note": "巡逻队、街头成员、外勤探员"
+    },
+    "heavy": {
+      "name": "重装",
+      "hp_base": 25,
+      "armor_sp": [3, 5],
+      "weapon_tier": "longarm",
+      "tag_limit": 2,
+      "allowed_templates": ["assault_rifle", "shotgun", "marksman_rifle", "lmg"],
+      "note": "突击队、精锐卫队、预设阵地"
+    },
+    "specialized": {
+      "name": "特化",
+      "hp_base": null,
+      "armor_sp": null,
+      "weapon_tier": "any",
+      "tag_limit": null,
+      "note": "不抽取。GM 手写全部数值和装备。"
+    },
+    "_note": "普通/轻装/重装由 GM 从类型定义中引用。特化 NPC 完全手写。"
+  },
+  "combat": {
+    "range_table": {
+      "point_blank": {"dv": 10, "max_m": 3, "name": "贴脸"},
+      "near": {"dv": 13, "max_m": 12, "name": "近"},
+      "medium": {"dv": 15, "max_m": 50, "name": "中"},
+      "long": {"dv": 18, "max_m": 200, "name": "远"},
+      "extreme": {"dv": 22, "max_m": 999, "name": "极远"}
+    },
+    "bodyparts": {
+      "head": {"hit_on": [1, 2], "damage_mult": 2.0, "hp_base": 10, "name": "头部"},
+      "torso": {"hit_on": [3, 4, 5], "damage_mult": 1.0, "hp_base": 20, "name": "躯干"},
+      "right_arm": {"hit_on": [6, 7], "damage_mult": 0.5, "hp_base": 10, "name": "右臂"},
+      "left_arm": {"hit_on": [8, 9], "damage_mult": 0.5, "hp_base": 10, "name": "左臂"},
+      "legs": {"hit_on": [10], "damage_mult": 0.5, "hp_base": 12, "name": "双腿"}
+    },
+    "cover_types": {
+      "half": {"dv_bonus": 2, "destructible": false, "name": "半掩体"},
+      "full": {"dv_bonus": 4, "destructible": false, "name": "全掩体", "note": "不可直接瞄准"},
+      "fragile": {"dv_bonus": 2, "hp": 15, "sp": 0, "destructible": true, "name": "脆弱掩体"},
+      "solid": {"dv_bonus": 2, "hp": 30, "sp": 5, "destructible": true, "name": "坚固掩体"}
+    },
+    "killzone": {"dv_penalty": 2, "note": "致命通道：门框/窄走廊/楼梯口，穿过时 DV-2，守方攻击 DV-2"}
+  },
+  "stress": {
+    "thresholds": [
+      {"max": 5, "name": "冷静", "penalty": 0},
+      {"max": 10, "name": "紧张", "penalty": -1},
+      {"max": 15, "name": "压迫", "penalty": -2},
+      {"max": 20, "name": "崩溃", "penalty": -4},
+      {"max": 99, "name": "裂解", "penalty": -99}
+    ],
+    "sources": {
+      "witness_infection": {"dice": "1d4", "note": "目睹孢子异变"},
+      "kill_human": {"flat": 1, "note": "击杀人类"},
+      "companion_damaged": {"dice": "1d4", "note": "同伴受伤"},
+      "moral_compromise": {"dice": "1d6", "note": "道德妥协"},
+      "spore_proximity": {"flat": 2, "note": "近距离接触孢子源"},
+      "kill_threat": {"flat": -1, "note": "击杀直接威胁"},
+      "companion_soothe": {"dice": "-1d4", "note": "同伴安抚"},
+      "rest": {"flat": -2, "note": "休息"}
+    },
+    "_note": "认知负荷系统。仅适用于人类角色，合成人无压力。"
   },
   "scene": {
     "location": "SID外勤公寓，工业区边缘17层",

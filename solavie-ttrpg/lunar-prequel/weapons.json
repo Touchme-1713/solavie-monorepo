@@ -1,0 +1,155 @@
+{
+  "_note": "武器模板 + 特性标签定义。模板定义数值骨架，标签定义机制效果。两者正交组合。",
+  "templates": {
+    "pistol": {
+      "name": "手枪",
+      "damage": "2d6",
+      "penetration": 1,
+      "optimal_range": "near",
+      "magazine": 12,
+      "reload_cost": 1,
+      "_reload_unit": "动作",
+      "innate": ["隐蔽携带"],
+      "note": "可隐蔽携带，基础自卫武器"
+    },
+    "smg": {
+      "name": "冲锋枪",
+      "damage": "2d6",
+      "penetration": 1,
+      "optimal_range": "near",
+      "magazine": 30,
+      "reload_cost": 1,
+      "innate": ["可连射"],
+      "note": "近距离火力压制，弹匣大"
+    },
+    "assault_rifle": {
+      "name": "突击步枪",
+      "damage": "3d6",
+      "penetration": 2,
+      "optimal_range": "medium",
+      "magazine": 20,
+      "reload_cost": 1,
+      "innate": ["半自动/全自动切换"],
+      "note": "主战武器，中距离通用"
+    },
+    "marksman_rifle": {
+      "name": "精准步枪",
+      "damage": "4d6",
+      "penetration": 3,
+      "optimal_range": "long",
+      "magazine": 10,
+      "reload_cost": 1,
+      "innate": ["瞄准重掷"],
+      "note": "远距离精准打击，瞄准后伤害可重掷取高"
+    },
+    "shotgun": {
+      "name": "霰弹枪",
+      "damage": "4d6",
+      "damage_far": "2d6",
+      "penetration": 0,
+      "optimal_range": "near",
+      "magazine": 6,
+      "reload_cost": 1,
+      "_reload_rate": "2发/动作",
+      "innate": ["散射衰减"],
+      "note": "近距离毁灭性火力，近→中距离伤害衰减"
+    },
+    "lmg": {
+      "name": "重机枪",
+      "damage": "5d6",
+      "penetration": 4,
+      "optimal_range": "medium",
+      "magazine": 100,
+      "reload_cost": 2,
+      "innate": ["需架设", "可压制"],
+      "note": "阵地武器，需架设后使用，压制火力"
+    }
+  },
+  "tags": {
+    "suppressed": {
+      "name": "消音",
+      "effect": "射击声大幅降低，敌人定位声源难度+4。同一房间内仍可察觉。",
+      "compatible": ["pistol", "smg"],
+      "exclusive": [],
+      "lossy_with": ["full_auto"]
+    },
+    "burst_fire": {
+      "name": "连射",
+      "effect": "消耗3发弹进行压制射击，目标下回合检定-1。",
+      "compatible": ["smg", "assault_rifle"],
+      "exclusive": [],
+      "lossy_with": ["ap_ammo"]
+    },
+    "ap_ammo": {
+      "name": "穿甲弹",
+      "modifiers": {"penetration": 2, "damage_dice_mod": -1},
+      "effect": "穿甲+2，伤害-1。军用管制物资。",
+      "compatible": ["assault_rifle", "marksman_rifle"],
+      "exclusive": ["hollow_point"],
+      "lossy_with": ["burst_fire"]
+    },
+    "hollow_point": {
+      "name": "空尖弹",
+      "modifiers": {"penetration": -1, "damage_dice_mod": 2},
+      "effect": "伤害+2，穿甲-1。对人弹，对护甲效果差。",
+      "compatible": ["pistol", "smg"],
+      "exclusive": ["ap_ammo"],
+      "lossy_with": []
+    },
+    "silver_tip": {
+      "name": "银尖弹",
+      "effect": "对孢子感染者伤害×2。稀少物资，需手工装填或用银饰品熔铸。",
+      "compatible": ["pistol", "shotgun"],
+      "exclusive": [],
+      "lossy_with": [],
+      "damage_multipliers": {"spore_infected": 2.0}
+    },
+    "scoped": {
+      "name": "瞄具",
+      "effect": "消耗1动作瞄准后，远射程DV-2。",
+      "compatible": ["marksman_rifle", "assault_rifle"],
+      "exclusive": ["compact"],
+      "lossy_with": []
+    },
+    "compact": {
+      "name": "轻量化",
+      "effect": "可隐蔽携带（折叠托/短管），适合便衣行动。",
+      "compatible": ["smg"],
+      "exclusive": ["scoped"],
+      "lossy_with": []
+    },
+    "mounted": {
+      "name": "架设",
+      "effect": "需1动作架设，架设后射击DV-2。移动后需重新架设。",
+      "compatible": ["lmg", "marksman_rifle"],
+      "exclusive": [],
+      "lossy_with": []
+    },
+    "reliable": {
+      "name": "可靠",
+      "effect": "D10=1 不自动大失败。精心维护或高质量工艺的证明。",
+      "compatible": ["pistol", "smg", "assault_rifle", "marksman_rifle", "shotgun", "lmg"],
+      "exclusive": [],
+      "lossy_with": []
+    },
+    "full_auto": {
+      "name": "全自动",
+      "effect": "消耗10发进行区域压制，范围内所有目标检定-2。",
+      "compatible": ["assault_rifle", "smg"],
+      "exclusive": [],
+      "lossy_with": ["suppressed"]
+    }
+  },
+  "tag_compatibility_rules": {
+    "_note": "互斥标签不能同时挂载。损耗标签可同时挂但有效果衰减。",
+    "exclusive": [
+      ["ap_ammo", "hollow_point"],
+      ["scoped", "compact"]
+    ],
+    "lossy_pairs": [
+      ["full_auto", "suppressed"],
+      ["burst_fire", "ap_ammo"]
+    ],
+    "lossy_effect": "同时挂载时，每个标签机制效果减半（DV修正取整数，向下取整）"
+  }
+}

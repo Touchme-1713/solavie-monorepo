@@ -1,0 +1,86 @@
+{
+  "_note": "阵营数据。阵营≠叙事立场，同阵营可对立。仅定义类型分布+特殊单位。",
+  "factions": {
+    "ato": {
+      "name": "ATO",
+      "full_name": "大西洋公约组织",
+      "distribution": {"normal": 10, "light": 50, "heavy": 40},
+      "subunits": {
+        "regional_security": {"name": "区域安全部", "type": "准军事", "relation_sid": "体制内对手"},
+        "sid": {"name": "特别调查部", "type": "情报/外勤"},
+        "garrison": {"name": "常规驻军", "type": "守卫"}
+      },
+      "note": "装备统一、训练有素、重型单位比例最高",
+      "special_units": []
+    },
+    "elf": {
+      "name": "ELF",
+      "full_name": "地球解放阵线",
+      "distribution": {"normal": 30, "light": 50, "heavy": 20},
+      "subunits": {
+        "moderate": {"name": "保守派", "type": "和平抗议/地下援助"},
+        "radical": {"name": "激进派", "type": "武装抵抗"}
+      },
+      "note": "装备混杂（黑市+自制+走私），重型稀缺但有特殊单位补偿",
+      "special_units": ["spore_infected"]
+    },
+    "mspace": {
+      "name": "M-Space",
+      "full_name": "M-Space 企业联合体",
+      "distribution": {"normal": 15, "light": 60, "heavy": 25},
+      "subunits": {
+        "security": {"name": "企业安保", "type": "门禁/巡逻"},
+        "rd_guard": {"name": "研发中心警卫", "type": "研发设施守卫"},
+        "grey_ops": {"name": "灰色行动组", "type": "外勤清除"}
+      },
+      "note": "装备精良且标准化，重型比例低于ATO，合成人填补空缺",
+      "special_units": ["combat_synthetic"]
+    },
+    "other": {
+      "name": "其他",
+      "full_name": "非阵营/独立",
+      "distribution": {"normal": 60, "light": 35, "heavy": 5},
+      "subunits": {
+        "gang": {"name": "街头帮派", "type": "底层犯罪"},
+        "civilian": {"name": "平民", "type": "目击者/路人"},
+        "black_market": {"name": "黑市/独立商人", "type": "情报/物资来源"},
+        "independent": {"name": "独立角色", "type": "GM手写"}
+      },
+      "note": "缺乏重装，装备不标准化，个体差异大",
+      "special_units": []
+    }
+  },
+  "special_units": {
+    "spore_infected": {
+      "name": "孢子感染者",
+      "faction": "elf",
+      "hp": {"head": 15, "torso": 30, "right_arm": 12, "left_arm": 12, "legs": 15},
+      "armor_sp": 3,
+      "attributes": {"STR": 14, "DEX": 8, "CON": 16, "INT": 4, "WIS": 4, "CHA": 0},
+      "attacks": [
+        {"name": "爪击", "type": "slashing", "damage": "2d6+2"},
+        {"name": "孢子喷射", "type": "chemical", "damage": "1d4", "range": "near", "aoe": true}
+      ],
+      "resistances": {"ballistic": 0.5},
+      "weaknesses": {"silver_tip": 2.0, "emp": 0},
+      "abilities": ["部位再生", "死亡孢子爆发"],
+      "note": "不套用人物模板。重装级血量+银尖弹克制。出现条件：后期剧情或高孢子浓度场景。"
+    },
+    "combat_synthetic": {
+      "name": "战斗合成人",
+      "faction": "mspace",
+      "hp": {"head": 20, "torso": 35, "right_arm": 15, "left_arm": 15, "legs": 15},
+      "armor_sp": 4,
+      "attributes": {"STR": 16, "DEX": 12, "CON": 18, "INT": 10, "WIS": 8, "CHA": 2},
+      "attacks": [
+        {"name": "内置武器", "type": "ballistic", "damage": "3d6"},
+        {"name": "液压冲击", "type": "blunt", "damage": "2d6+3"}
+      ],
+      "resistances": {"ballistic": 0.5},
+      "weaknesses": {"emp": 3.0, "chemical": 0},
+      "abilities": ["弹道减半", "EMP弱点", "无压力"],
+      "stress_immune": true,
+      "note": "M-robot 军用/安保产品线，租用或自有。出现条件：高安保场景、研发中心。"
+    }
+  }
+}

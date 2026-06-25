@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
 """
-ttrpg.py — 🎲 花冠与火铳 · TTRPG 提词器 v2.0
+ttrpg.py — 🎲 灰烬纪元 · TTRPG 引擎 v2.0
 
 纯 CLI 工具，不调 API，不生成叙事。
-只做三件事：掷骰检定 / 管理 JSON 状态 / 输出场景快照。
+D10 检定 / 战斗结算 / 压力管理 / 状态持久化。
 
 用法：
-  python ttrpg.py roll d20              # 掷骰
-  python ttrpg.py check DEX 14 STLTH    # 检定
-  python ttrpg.py status                # 状态 JSON
-  python ttrpg.py scene                 # 场景快照（给 Claude）
-  python ttrpg.py missions              # 可接任务
-  python ttrpg.py accept q003           # 接任务
-  python ttrpg.py complete success      # 结算
-  python ttrpg.py grow STLTH 0.05       # 系数成长
-  python ttrpg.py shop                  # 商店
-  python ttrpg.py save                  # 存档
-  python ttrpg.py load <file>           # 读档
-  python ttrpg.py new                   # 重置
+  python ttrpg.py roll d10                  # 掷骰
+  python ttrpg.py check DEX 15 SHOOT:手枪    # 检定 (新格式)
+  python ttrpg.py status                    # 状态 JSON
+  python ttrpg.py scene                     # 场景快照（给 Claude）
+  python ttrpg.py missions                  # 可接任务
+  python ttrpg.py accept q003               # 接任务
+  python ttrpg.py complete success          # 结算
+  python ttrpg.py grow STLTH 0.05           # 系数成长
+  python ttrpg.py shop                      # 商店
+  python ttrpg.py save                      # 存档
+  python ttrpg.py load <file>               # 读档
+  python ttrpg.py new                       # 重置
 """
 import sys
 import json
@@ -26,10 +26,28 @@ import argparse
 from pathlib import Path
 from datetime import datetime
 
+# 注入模块路径
+SCRIPT_DIR = Path(__file__).parent
+sys.path.insert(0, str(SCRIPT_DIR))
+
+from core.dice import Dice, coef_to_bonus
+from core.resolution import resolve_check, COST_GRADIENT
+from weapons.templates import Weapon, list_templates
+from combat.actor import Actor
+from factions.faction import Faction, list_factions, get_special_unit
+from combat.range import get_range_table
+from combat.bodypart import roll_bodypart
+from combat.attack import roll_attack
+from combat.initiative import CombatState
+from combat.engine import react_check, can_exit_combat, TriggerType
+from combat.suppression import SuppressionState
+from combat.visibility import VisibilityLevel
+from weapons.ammo import consume_ammo, reload_mag, MagState
+from stress.pressure import StressManager
+
 # ═══════════════════════════════════════════
 #  路径 & 战役配置（独立剧本模式——每个剧本有自己的 ttrpg.py）
 # ═══════════════════════════════════════════
-SCRIPT_DIR = Path(__file__).parent
 
 
 def load_config():
@@ -65,41 +83,9 @@ def has_companion():
     return cfg()["companion"].get("enabled", True)
 
 # ═══════════════════════════════════════════
-#  骰子引擎
+#  骰子引擎 — 由 core/dice.py 提供
 # ═══════════════════════════════════════════
-class Dice:
-    @staticmethod
-    def roll(expr: str) -> dict:
-        """解析骰子表达式：d20, 2d6+3, 3d6-2"""
-        expr = expr.strip().lower().replace(" ", "")
-        modifier = 0
-        mod_sign = "+"
-        if "+" in expr:
-            expr, m = expr.split("+", 1)
-            modifier = int(m)
-        elif "-" in expr and not expr.startswith("-"):
-            parts = expr.split("-")
-            if len(parts) == 2 and parts[1].isdigit():
-                expr, m = parts
-                modifier = -int(m)
-
-        if "d" in expr:
-            if expr.startswith("d"):
-                count, sides = 1, int(expr[1:])
-            else:
-                c, s = expr.split("d")
-                count = int(c) if c else 1
-                sides = int(s)
-        else:
-            count, sides = 1, int(expr)
-
-        rolls = [random.randint(1, sides) for _ in range(count)]
-        total = sum(rolls) + modifier
-        return {"expr": expr, "rolls": rolls, "modifier": modifier, "total": total}
-
-    @staticmethod
-    def d20():
-        return random.randint(1, 20)
+# Dice 类和 coef_to_bonus 从 core.dice 导入，见文件顶部。
 
 
 # ═══════════════════════════════════════════
@@ -181,7 +167,217 @@ def cmd_roll(args):
         print("🌟 大成功！")
 
 
+def cmd_weapon(args):
+    """武器模板 + 标签 → 武器实例，输出完整属性"""
+    tags = []
+    if args.tags:
+        tags = [t.strip() for t in args.tags.split(",") if t.strip()]
+    try:
+        w = Weapon(args.template, tags)
+        print(json.dumps(w.to_dict(), ensure_ascii=False, indent=2))
+        if w.is_lossy():
+            print(f"\n⚠️ 损耗标签: {', '.join(w.lossy_tags)} — 效果减半")
+    except ValueError as e:
+        print(json.dumps({"error": str(e)}, ensure_ascii=False))
+
+
+def cmd_weapon_list(args):
+    """列出所有武器模板和标签"""
+    templates = list_templates()
+    print("🔫 武器模板：")
+    for tid, tname in templates.items():
+        print(f"  {tid}: {tname}")
+    print("\n📋 特性标签：")
+    from weapons.templates import list_tags as lt
+    for tid, td in lt().items():
+        compat = ",".join(td["compatible"])
+        excl = ",".join(td["exclusive"]) if td["exclusive"] else "无"
+        print(f"  {tid}: {td['name']} → 适用:{compat} | 互斥:{excl}")
+
+
+def cmd_actor(args):
+    """人物模板：类型 + CON → 人物实例"""
+    tags = []
+    if args.weapon_tags:
+        tags = [t.strip() for t in args.weapon_tags.split(",") if t.strip()]
+    weapon = None
+    if args.weapon:
+        weapon = Weapon(args.weapon, tags)
+    try:
+        actor = Actor(args.archetype, con_mod=args.con,
+                      weapon=weapon, armor_sp=args.armor_sp,
+                      name=args.name or "")
+        actor.init_body_parts()
+        print(json.dumps(actor.to_dict(), ensure_ascii=False, indent=2))
+    except ValueError as e:
+        print(json.dumps({"error": str(e)}, ensure_ascii=False))
+
+
+def cmd_faction(args):
+    """阵营详情"""
+    try:
+        f = Faction(args.faction_id)
+        print(json.dumps(f.to_dict(), ensure_ascii=False, indent=2))
+    except ValueError as e:
+        print(json.dumps({"error": str(e)}, ensure_ascii=False))
+
+
+def cmd_faction_list(args):
+    """列出所有阵营"""
+    factions = list_factions()
+    print("🏛️ 阵营：")
+    for fid, fname in factions.items():
+        f = Faction(fid)
+        dist = f"普通{f.distribution['normal']}% 轻装{f.distribution['light']}% 重装{f.distribution['heavy']}%"
+        special = f" 特殊:{', '.join(f.special_units)}" if f.special_units else ""
+        print(f"  {fid}: {fname} — {f.full_name}")
+        print(f"    分布: {dist}{special}")
+
+
+def cmd_special(args):
+    """特殊单位详情"""
+    try:
+        unit = get_special_unit(args.unit_id)
+        print(json.dumps(unit, ensure_ascii=False, indent=2))
+    except ValueError as e:
+        print(json.dumps({"error": str(e)}, ensure_ascii=False))
+
+
+def cmd_combat_dv(args):
+    """计算射程+掩体 DV"""
+    rt = get_range_table()
+    info = rt.calc_dv(args.range, args.cover or "half", args.killzone)
+    print(json.dumps(info, ensure_ascii=False, indent=2))
+
+
+def cmd_combat_react(args):
+    """反应检定"""
+    result = react_check(
+        pc_dex=args.pc_dex,
+        pc_perception_skill=args.pc_percep,
+        enemy_dex=args.enemy_dex,
+        enemy_perception_skill=args.enemy_percep,
+    )
+    out = {
+        "pc_roll": result.pc_react_roll,
+        "enemy_roll": result.enemy_react_roll,
+        "diff": result.pc_react_roll - result.enemy_react_roll,
+        "result": result.result.value,
+        "free_action": result.free_action_owner,
+        "hint": ("PC抢先！获得1个免费行动" if result.result.value == "seize"
+                 else "同时反应，按先攻排序" if result.result.value == "simul"
+                 else "PC被动！敌方先动一轮"),
+    }
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
+def cmd_combat_attack(args):
+    """攻击结算"""
+    tags = []
+    if args.weapon_tags:
+        tags = [t.strip() for t in args.weapon_tags.split(",") if t.strip()]
+    weapon = Weapon(args.template, tags)
+
+    # 创建临时 attacker/target
+    attacker_con = args.att_con or 1
+    attacker = Actor("light", con_mod=attacker_con, weapon=weapon, armor_sp=args.att_armor or 1)
+    attacker.init_body_parts()
+    target = Actor("light", con_mod=args.def_con or 1, armor_sp=args.def_armor or 2)
+    target.init_body_parts()
+    attacker.name = args.att_name or "攻击者"
+    target.name = args.def_name or "目标"
+
+    vis_level = VisibilityLevel.CLEAR
+    if args.visibility:
+        try:
+            vis_level = VisibilityLevel(args.visibility)
+        except ValueError:
+            pass
+
+    result = roll_attack(
+        attacker=attacker, target=target, weapon=weapon,
+        range_key=args.range, cover_type=args.cover or "half",
+        is_killzone=args.killzone, visibility=vis_level,
+        dex_mod=args.att_dex or 2, skill_value=args.att_skill or 2,
+    )
+
+    out = {
+        "hit": result.hit,
+        "d10": result.d10,
+        "attack_total": result.attack_total,
+        "total_dv": result.total_dv,
+        "penetration": {"weapon_pen": result.weapon_pen, "armor_sp": result.armor_sp, "reduction": result.damage_reduction, "armor_damaged": result.armor_damaged},
+        "damage": {"dice": result.damage_dice, "rolls": result.damage_rolls, "raw": result.raw_damage, "mult": result.damage_mult, "final": result.final_damage},
+        "bodypart": {"part": result.bodypart, "name": result.bodypart_name, "destroyed": result.bodypart_destroyed, "effect": result.bodypart_effect},
+        "target_hp_after": target.current_hp,
+        "sound": result.sound_mark,
+        "suppression": result.suppression_applied,
+    }
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
+def cmd_combat_reload(args):
+    """弹匣状态管理"""
+    try:
+        state = MagState(args.state or "half")
+    except ValueError:
+        state = MagState.HALF
+
+    if args.action == "fire":
+        new_state, warning = consume_ammo(state, args.mode or "single")
+        out = {"action": "fire", "mode": args.mode, "state_before": state.value, "state_after": new_state.value}
+        if warning:
+            out["warning"] = warning
+    elif args.action == "reload":
+        new_state, msg = reload_mag()
+        out = {"action": "reload", "state_before": state.value, "state_after": new_state.value, "prompt": msg}
+    else:
+        out = {"state": state.value}
+
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
+def cmd_combat_bodypart(args):
+    """随机部位"""
+    bp = roll_bodypart()
+    print(json.dumps(bp, ensure_ascii=False, indent=2))
+
+
+# ── 压力管理（持久化到 state.json） ──
+def cmd_stress(args):
+    state = load_state()
+    if "stress" not in state["character"]:
+        state["character"]["stress"] = 0
+
+    sm = StressManager()
+    sm.value = state["character"]["stress"]
+
+    if args.action == "apply":
+        result = sm.apply(args.event)
+        state["character"]["stress"] = result["new_value"]
+        save_state(state)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.action == "rest":
+        result = sm.rest()
+        state["character"]["stress"] = result["new_value"]
+        save_state(state)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.action == "check":
+        sm.value = state["character"]["stress"]
+        print(json.dumps(sm.check(), ensure_ascii=False, indent=2))
+    else:
+        print(json.dumps({"error": "未知操作。可用: apply <event>, rest, check"}, ensure_ascii=False))
+
+
 def cmd_check(args):
+    """
+    新检定公式: D10 + STAT + SKILL (+ coef_bonus) vs DV
+
+    用法:
+      check DEX 15 SHOOT:手枪          # 携带同伴
+      check DEX 15 SHOOT:手枪 --solo   # 独行
+      check DEX 15 STLTH               # 旧式简写 (自动取第一个子技能)
+    """
     state = load_state()
     attr = args.attr.upper()
     if attr not in cfg()["character"]["attributes"]:
@@ -189,137 +385,159 @@ def cmd_check(args):
         sys.exit(1)
 
     solo = args.solo
-    consume_focus = getattr(args, 'focus', False)
-    coef = None
-    s_val = 1.0  # solo 模式默认乘算系数为 1.0
+    dc = args.dc
+    stat_mod = cfg()["character"]["attributes"][attr]["mod"]
 
-    if not solo:
-        # 携带随从模式：需要系数
-        if not args.coef:
-            print(json.dumps({"error": "非solo模式必须指定系数（或加 --solo 使用独行模式）"}, ensure_ascii=False))
-            sys.exit(1)
+    # ── 解析技能 ──
+    # 格式: COEF:子技能 (新) 或 COEF (旧, 取第一个子技能)
+    skill_spec = args.coef.upper() if args.coef else None
+    coef_group = None
+    skill_name = None
+    skill_value = 0
+
+    if skill_spec:
+        if ":" in skill_spec:
+            coef_group, subskill = skill_spec.split(":", 1)
+        else:
+            coef_group = skill_spec
+            # 旧式简写 → 取第一个子技能
+            skills_cfg = cfg().get("skills", {})
+            if coef_group in skills_cfg:
+                subskill = skills_cfg[coef_group]["subskills"][0]
+            else:
+                # 不是技能组名，尝试作为旧系数名
+                print(json.dumps({
+                    "error": f"未知技能组：{coef_group}。请使用 系数:子技能 格式。",
+                    "hint": "如 SHOOT:手枪, PERCP:侦查",
+                    "available": {k: v["subskills"] for k, v in cfg().get("skills", {}).items()}
+                }, ensure_ascii=False, indent=2))
+                sys.exit(1)
+
+        skill_name = f"{coef_group}:{subskill}"
+
+        # 技能值 = 角色技能等级(从state) + 同伴加成(从系数)
+        char_skills = state["character"].get("skills", {})
+        if "skills" not in state["character"]:
+            state["character"]["skills"] = {}
+        skill_value = char_skills.get(skill_name, _default_skill(coef_group))
+    else:
+        # 未指定技能 → 尝试从 attr 推断
+        print(json.dumps({
+            "error": "必须指定技能。格式：系数:子技能",
+            "examples": ["SHOOT:手枪", "PERCP:侦查", "STLTH:隐匿"],
+            "available": {k: v["subskills"] for k, v in cfg().get("skills", {}).items()}
+        }, ensure_ascii=False, indent=2))
+        sys.exit(1)
+
+    # ── 同伴加成 ──
+    bonus = 0
+    coef_value = None
+    if not solo and coef_group:
         if not has_companion():
             print(json.dumps({"error": "当前战役没有同伴！请使用 --solo 独行模式"}, ensure_ascii=False))
             sys.exit(1)
-        coef = args.coef.upper()
-        if coef not in cfg()["coefficients"]:
-            print(json.dumps({"error": f"未知系数：{coef}"}, ensure_ascii=False))
-            sys.exit(1)
-        s_val = state["solavie"]["coefficients"][coef] + state["solavie"]["mood_mod"]
-        s_val = round(s_val, 2)
-    else:
-        # solo 模式：检测专注值
+        if coef_group in state["solavie"]["coefficients"]:
+            raw_coef = state["solavie"]["coefficients"][coef_group]
+            mood_mod = state["solavie"].get("mood_mod", 0)
+            coef_value = round(raw_coef + mood_mod, 2)
+            bonus = coef_to_bonus(coef_value)
+
+    # ── 专注值 (solo模式) ──
+    focus_bonus = 0
+    consume_focus = getattr(args, 'focus', False)
+    if solo:
         focus = state["narrative"].get("focus", 0)
         if focus > 0 and not consume_focus:
-            # 有专注值但未指定消耗 → 先提示
             print(json.dumps({
                 "focus_prompt": {"current": focus, "bonus": 2, "max": 3},
-                "hint": f"⚡ 有 {focus} 点专注值可用！消耗后本次 d20+2。加 --focus 重新检定喵~"
+                "hint": f"⚡ 有 {focus} 点专注值可用！消耗后本次 d10+2。加 --focus 重新检定喵~"
             }, ensure_ascii=False, indent=2))
             sys.exit(0)
-        coef = args.coef.upper() if args.coef else "NONE"
+        if consume_focus and focus > 0:
+            focus_bonus = 2
+            state["narrative"]["focus"] = focus - 1
 
-    # 掷骰（专注加成）
-    d20_raw = Dice.d20()
-    d20_bonus = 0
-    if solo and consume_focus and focus > 0:
-        d20_bonus = 2
-        state["narrative"]["focus"] = focus - 1
-    d20 = d20_raw + d20_bonus
-    mod = cfg()["character"]["attributes"][attr]["mod"]
-    base = d20 + mod
+    # ── 掷骰 + 结算 ──
+    d10 = Dice.d10()
+    result = resolve_check(
+        d10_raw=d10, stat=attr, stat_mod=stat_mod,
+        skill=skill_name, skill_value=skill_value,
+        bonus=bonus + focus_bonus, dv=dc,
+    )
 
-    if solo:
-        final = base  # 无系数乘算
-    else:
-        final = round(base * s_val, 1)
+    # ── 构建输出 ──
+    out = result._asdict()
+    out["attr_name"] = cfg()["character"]["attributes"][attr]["name"]
+    out["solo"] = solo
 
-    dc = args.dc
+    if not solo and coef_group:
+        out["coef_group"] = coef_group
+        out["coef_value"] = coef_value
+        out["coef_bonus"] = bonus
 
-    # 评级
-    if d20 == 1:
-        rating, rtext = "fail", "❌ 大失败"
-    elif d20 == 20:
-        rating, rtext = "legend", "👑 传奇"
-    elif final <= 8:
-        rating, rtext = "fail", "❌ 失败"
-    elif final <= 14:
-        rating, rtext = "partial", "⚠️ 勉强成功"
-    elif final <= 22:
-        rating, rtext = "success", "✅ 成功"
-    elif final <= 35:
-        rating, rtext = "great", "🌟 大成功"
-    else:
-        rating, rtext = "legend", "👑 传奇"
-
-    result = {
-        "d20": d20,
-        "attr": attr,
-        "attr_name": cfg()["character"]["attributes"][attr]["name"],
-        "mod": mod,
-        "base": base,
-        "final": final,
-        "dc": dc,
-        "rating": rating,
-        "rating_text": rtext,
-        "solo": solo,
-    }
     if solo and consume_focus:
-        result["focus_consumed"] = True
-        result["d20_raw"] = d20_raw
-        result["d20_bonus"] = d20_bonus
-        result["focus_after"] = state["narrative"]["focus"]
+        out["focus_consumed"] = True
+        out["focus_bonus"] = focus_bonus
+        out["focus_after"] = state["narrative"]["focus"]
 
-    if not solo:
-        result["coef"] = coef
-        result["coef_name"] = cfg()["coefficients"][coef]["name"]
-        result["coef_value"] = s_val
-
-    # 任务结算：仅非solo模式下，且系数匹配active quest时才触发
-    settlement = None
-    if not solo:
-        active = state["quests"].get("active")
-        if active and active["coef"] == coef:
-            if d20 == 1:
-                state["quests"]["pending_critfail"] = {
-                    "task": active,
-                    "check_result": result,
-                    "attr": attr,
-                    "dc": dc,
-                    "coef": coef,
-                }
-                state["quests"]["active"] = None
-                save_state(state)
-                result["settlement"] = None
-                result["critfail_pending"] = True
-                result["hint"] = "大失败！但剧情可能有转机... 使用 `luck` 命令掷纯运气骰决定命运"
-            else:
-                settlement = settle_quest(state, rating)
-                result["settlement"] = settlement
-                save_state(state)
-
-    # solo 模式下检定成功（非失败）→ 积累专注值
-    if solo and rating != 'fail' and d20_raw != 1:
+    # ── solo 专注累积 ──
+    if solo and result.rating not in ('crit_failure', 'failure'):
         focus = state["narrative"].get("focus", 0)
         if focus < 3:
             state["narrative"]["focus"] = min(focus + 1, 3)
-            result["focus_gained"] = 1
-            result["focus_after"] = state["narrative"]["focus"]
+            out["focus_gained"] = 1
+            out["focus_after"] = state["narrative"]["focus"]
+
+    # ── 任务结算 (保留旧逻辑, 用 coef_group 匹配) ──
+    settlement = None
+    if not solo and coef_group:
+        active = state["quests"].get("active")
+        if active and active.get("coef") == coef_group:
+            if result.rating == "crit_failure":
+                state["quests"]["pending_critfail"] = {
+                    "task": active,
+                    "check_result": out,
+                    "attr": attr,
+                    "dc": dc,
+                    "coef": coef_group,
+                }
+                state["quests"]["active"] = None
+                save_state(state)
+                out["settlement"] = None
+                out["critfail_pending"] = True
+                out["hint"] = "大失败！使用 `luck` 命令掷纯运气骰决定命运"
+            else:
+                # 映射新评级到旧评级
+                rating_map = {
+                    "crit_success": "legend",
+                    "full_success": "success",
+                    "partial_success": "partial",
+                    "failure_with_progress": "partial",
+                    "failure": "fail",
+                    "crit_failure": "fail",
+                }
+                settlement = settle_quest(state, rating_map.get(result.rating, "fail"))
+                out["settlement"] = settlement
+                save_state(state)
 
     if solo:
         save_state(state)
 
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    print(json.dumps(out, ensure_ascii=False, indent=2))
 
     if settlement:
         print(f"\n📤 任务结算：{settlement['task_title']}")
-        print(f"   💰 +{settlement['money']}银币  💡 +{settlement['intel']}情报点  📈 {coef} +{settlement['growth']:.2f}")
-        lvl_name = state["quests"]["intel_level"]
-        for t, n, _ in cfg()["intel"]["tiers"]:
-            if t == state["quests"]["intel_points"]:
-                pass
+        print(f"   💰 +{settlement['money']}银币  💡 +{settlement['intel']}情报点  📈 {coef_group} +{settlement['growth']:.2f}")
         if settlement.get("intel_unlock"):
             print(f"   📖 {settlement['intel_unlock']}")
+
+
+def _default_skill(coef_group: str) -> int:
+    """获取技能组的默认等级（从 config.skills.base 读取）"""
+    skills_cfg = cfg().get("skills", {})
+    if coef_group in skills_cfg:
+        return skills_cfg[coef_group].get("base", 1)
+    return 1
 
 
 def settle_quest(state, rating):
@@ -1143,14 +1361,75 @@ def main():
     sub = parser.add_subparsers(dest="command")
 
     p_roll = sub.add_parser("roll", help="掷骰子")
-    p_roll.add_argument("expr", help="骰子表达式，如 d20 / 2d6+3")
+    p_roll.add_argument("expr", help="骰子表达式，如 d10 / 3d6+2")
 
-    p_check = sub.add_parser("check", help="执行检定")
+    p_weapon = sub.add_parser("weapon", help="武器：模板+标签组合")
+    p_weapon.add_argument("template", help="武器模板 pistol/smg/assault_rifle/marksman_rifle/shotgun/lmg")
+    p_weapon.add_argument("--tags", default=None, help="特性标签，逗号分隔。如 suppressed,hollow_point")
+
+    sub.add_parser("weapons", help="武器：列出所有模板和标签")
+
+    p_actor = sub.add_parser("actor", help="人物：类型 + CON → 人物实例")
+    p_actor.add_argument("archetype", help="人物类型 normal/light/heavy/specialized")
+    p_actor.add_argument("--con", type=int, default=1, help="体质修正 (默认1)")
+    p_actor.add_argument("--weapon", default=None, help="武器模板")
+    p_actor.add_argument("--weapon-tags", default=None, help="武器标签，逗号分隔")
+    p_actor.add_argument("--armor-sp", dest="armor_sp", type=int, default=None, help="护甲SP（不指定则取类型中值）")
+    p_actor.add_argument("--name", default="", help="显示名称")
+
+    p_faction = sub.add_parser("faction", help="阵营：详情")
+    p_faction.add_argument("faction_id", help="阵营ID ato/elf/mspace/other")
+
+    sub.add_parser("factions", help="阵营：列出所有")
+
+    p_special = sub.add_parser("special", help="阵营：特殊单位详情")
+    p_special.add_argument("unit_id", help="特殊单位ID spore_infected/combat_synthetic")
+
+    # ── 战斗命令 ──
+    p_cdv = sub.add_parser("combat-dv", aliases=["cdv"], help="战斗: 计算DV")
+    p_cdv.add_argument("range", help="point_blank/near/medium/long/extreme")
+    p_cdv.add_argument("--cover", default="half", help="掩体 half/full/fragile/solid")
+    p_cdv.add_argument("--killzone", action="store_true", help="致命通道")
+
+    p_creact = sub.add_parser("combat-react", aliases=["creact"], help="战斗: 反应检定")
+    p_creact.add_argument("--pc-dex", type=int, default=2, dest="pc_dex")
+    p_creact.add_argument("--pc-percep", type=int, default=2, dest="pc_percep")
+    p_creact.add_argument("--enemy-dex", type=int, default=0, dest="enemy_dex")
+    p_creact.add_argument("--enemy-percep", type=int, default=2, dest="enemy_percep")
+
+    p_catk = sub.add_parser("combat-attack", aliases=["catk"], help="战斗: 攻击结算")
+    p_catk.add_argument("template", help="武器模板")
+    p_catk.add_argument("range", help="射程")
+    p_catk.add_argument("--weapon-tags", default=None, dest="weapon_tags")
+    p_catk.add_argument("--cover", default="half")
+    p_catk.add_argument("--killzone", action="store_true")
+    p_catk.add_argument("--visibility", default=None)
+    p_catk.add_argument("--att-dex", type=int, default=2, dest="att_dex")
+    p_catk.add_argument("--att-skill", type=int, default=2, dest="att_skill")
+    p_catk.add_argument("--att-armor", type=int, default=1, dest="att_armor")
+    p_catk.add_argument("--att-con", type=int, default=1, dest="att_con")
+    p_catk.add_argument("--att-name", default="攻击者", dest="att_name")
+    p_catk.add_argument("--def-armor", type=int, default=2, dest="def_armor")
+    p_catk.add_argument("--def-con", type=int, default=1, dest="def_con")
+    p_catk.add_argument("--def-name", default="目标", dest="def_name")
+
+    p_creload = sub.add_parser("combat-reload", aliases=["creload"], help="战斗: 弹匣管理")
+    p_creload.add_argument("action", choices=["fire", "reload", "check"])
+    p_creload.add_argument("--state", default="half")
+    p_creload.add_argument("--mode", default="single", choices=["single", "burst", "auto", "suppress"])
+
+    sub.add_parser("combat-bodypart", aliases=["cbp"], help="战斗: 随机部位")
+
+    p_stress = sub.add_parser("stress", help="压力: 认知负荷管理")
+    p_stress.add_argument("action", choices=["apply", "rest", "check"])
+    p_stress.add_argument("event", nargs="?", default=None, help="压力事件 (apply时必填)")
+
+    p_check = sub.add_parser("check", help="执行检定 (D10+STAT+SKILL vs DV)")
     p_check.add_argument("attr", help="属性缩写 STR/DEX/CON/INT/WIS/CHA")
     p_check.add_argument("dc", type=int, help="难度等级")
-    p_check.add_argument("coef", nargs="?", default=None, help="随从系数 SHOOT/STLTH/PERCP/NURSE/TALK/BOND（solo模式可省略）")
-    p_check.add_argument("--solo", action="store_true", help="独行模式：不使用随从系数乘算，纯靠角色自身属性")
-    p_check.add_argument("--focus", action="store_true", dest="focus", help="消耗 1 点专注值，本次 d20 +2（仅限 solo 模式）")
+    p_check.add_argument("coef", nargs="?", default=None, help="技能 系数:子技能（如 SHOOT:手枪, PERCP:侦查）或旧式简写 STLTH")
+    p_check.add_argument("--solo", action="store_true", help="独行模式：不使用同伴加成")
+    p_check.add_argument("--focus", action="store_true", dest="focus", help="消耗 1 点专注值，本次 d10 +2（仅限 solo 模式）")
 
     sub.add_parser("status", help="输出状态JSON")
     sub.add_parser("scene", help="输出场景快照（给Claude）")
@@ -1223,7 +1502,16 @@ def main():
         sys.exit(1)
 
     cmds = {
-        "roll": cmd_roll, "check": cmd_check, "status": cmd_status,
+        "roll": cmd_roll, "weapon": cmd_weapon, "weapons": cmd_weapon_list,
+        "actor": cmd_actor,
+        "faction": cmd_faction, "factions": cmd_faction_list, "special": cmd_special,
+        "combat-dv": cmd_combat_dv, "cdv": cmd_combat_dv,
+        "combat-react": cmd_combat_react, "creact": cmd_combat_react,
+        "combat-attack": cmd_combat_attack, "catk": cmd_combat_attack,
+        "combat-reload": cmd_combat_reload, "creload": cmd_combat_reload,
+        "combat-bodypart": cmd_combat_bodypart, "cbp": cmd_combat_bodypart,
+        "stress": cmd_stress,
+        "check": cmd_check, "status": cmd_status,
         "scene": cmd_scene, "missions": cmd_missions, "accept": cmd_accept,
         "complete": cmd_complete, "grow": cmd_grow, "bond": cmd_bond,
         "shop": cmd_shop, "buy": cmd_buy, "gift": cmd_gift,
