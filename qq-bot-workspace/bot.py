@@ -273,6 +273,7 @@ class SolavieQQBot(botpy.Client):
     def __init__(self, intents):
         super().__init__(intents=intents)
         self._locks: dict[str, asyncio.Lock] = {}
+        self._msg_seq: int = 0
 
     async def on_ready(self):
         _log.info(f"✅ 薇儿 QQ Bot 上线啦～ 机器人名: {self.robot.name}")
@@ -345,12 +346,11 @@ class SolavieQQBot(botpy.Client):
                 reply = handler(is_master, param)
             else:
                 reply = handler(is_master)
+            await self._reply(message, reply)
+            return True
         except Exception as e:
             _log.error(f"本地指令 [{handler_name}] 异常: {e}")
             return False
-
-        await self._reply(message, reply)
-        return True
 
     # ── 本地指令实现 ─────────────────────────────────────
 
@@ -607,7 +607,8 @@ class SolavieQQBot(botpy.Client):
             return text or "（薇儿沉默了…）"
 
     async def _reply(self, message: C2CMessage, content: str):
-        await message.reply(content=content)
+        self._msg_seq += 1
+        await message.reply(content=content, msg_seq=self._msg_seq)
 
     # ── 小工具 ─────────────────────────────────────────────
 
