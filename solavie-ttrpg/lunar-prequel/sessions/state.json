@@ -46,12 +46,12 @@
   },
   "solavie": {
     "coefficients": {
-      "SHOOT": 0.45,
-      "STLTH": 0.65,
-      "PERCP": 1.0,
-      "NURSE": 0.3,
-      "TALK": 0.45,
-      "BOND": 0.5
+      "SHOOT": 0.9,
+      "STLTH": 0.5,
+      "PERCP": 0.7,
+      "NURSE": 0.5,
+      "TALK": 1.0,
+      "BOND": 0.8
     },
     "loyalty": 48,
     "mood": "温暖依恋",

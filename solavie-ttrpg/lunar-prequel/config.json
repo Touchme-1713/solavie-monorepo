@@ -163,27 +163,29 @@
     "enabled": true,
     "type": "ai_synthetic",
     "model_status": "已加载，等待首次启动",
-    "body_status": "M-robot高定线缺陷品，骨架弯曲已用P国轴承修复，背部已封装。完整。",
+    "body_status": "M-robot高定线仿生躯干 + 全套P国特殊合金骨架（已停产，塔琪米在废弃靶场回收）。背部已封装。完整。",
     "hardware_notes": {
-      "skeleton": "M-robot高定铝合金主梁 + P国轴承钢外夹修复，冗余壁厚，比标准女仆线重约15-20%",
+      "skeleton": "全套P国特殊合金骨架——军工遗产，已停产。冗余壁厚，关节过载余量远超M-robot原厂铝合金。不可替换。",
+      "body": "M-robot高定线仿生躯干——Nanotex仿生表层 + FluidWeave液压肌肉束。外壳不防弹。",
       "skin": "Nanotex仿生表层 + 动态光学涂层（光学迷彩，可换色）",
-      "attack": "高——P国军用机器人级别关节刚性和电机过载余量",
-      "defense": "一般——一体成型外壳不防弹，需外置护甲",
-      "special": "光学迷彩可伪装普通合成人，但做工太好反成破绽"
+      "attack": "极高——P国特殊合金骨架 + 军用级别关节刚性和电机过载余量",
+      "defense": "一般——仿生外壳不防弹，需外置护甲。骨架本身极难破坏",
+      "special": "骨架不可替换——特殊合金已停产。一旦受损只能靠塔琪米手动修复，无备用零件",
+      "weight": "比标准女仆线重约20-25%——全套合金骨架，抱起来比看上去沉得多"
     },
     "loyalty": 60,
     "mood": "等待苏醒",
     "mood_mod": 0.0,
     "attributes": {
-      "STR": {"value": 12, "mod": 1, "name": "力量"},
+      "STR": {"value": 14, "mod": 2, "name": "力量"},
       "DEX": {"value": 14, "mod": 2, "name": "敏捷"},
-      "CON": {"value": 14, "mod": 2, "name": "体质"},
+      "CON": {"value": 16, "mod": 3, "name": "体质"},
       "INT": {"value": 18, "mod": 4, "name": "智力"},
       "WIS": {"value": 14, "mod": 2, "name": "感知"},
       "CHA": {"value": 16, "mod": 3, "name": "魅力"}
     },
     "coefficients": {
-      "SHOOT": {"name": "射击", "emoji": "🎯", "value": 0.8, "max": 1.8, "attr": "DEX"},
+      "SHOOT": {"name": "射击", "emoji": "🎯", "value": 0.9, "max": 2.0, "attr": "DEX"},
       "STLTH": {"name": "潜行", "emoji": "🥷", "value": 0.5, "max": 1.5, "attr": "DEX"},
       "PERCP": {"name": "感知", "emoji": "👁️", "value": 0.7, "max": 1.8, "attr": "WIS"},
       "NURSE": {"name": "护理", "emoji": "💊", "value": 0.5, "max": 1.3, "attr": "INT"},
