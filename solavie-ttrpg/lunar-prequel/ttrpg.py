@@ -107,6 +107,11 @@ def default_state():
             "hp": ch["hp"], "max_hp": ch["max_hp"], "ac": ch["ac"],
             "money": ch["money"],
             "inventory": dict(ch["default_inventory"]),
+            "equipment": {
+                "weapons": list(ch.get("default_equipment", {}).get("weapons", [])),
+                "gear": dict(ch.get("default_equipment", {}).get("gear", {})),
+                "ammo_pool": dict(ch.get("default_equipment", {}).get("ammo_pool", {})),
+            },
             "relationships": {k: dict(v) for k, v in ch["default_relationships"].items()},
             "skills": {},
             "stress": 0,
@@ -146,6 +151,74 @@ def default_state():
     }
 
 
+def _migrate_inventory_to_equipment(state):
+    """
+    v2.1 迁移：从旧扁平 inventory 中分离检定道具到 equipment。
+    仅在新载入无 equipment 字段的旧存档时执行一次。
+    """
+    c = cfg()
+    default_equip = c["character"].get("default_equipment", {})
+    default_gear = default_equip.get("gear", {})
+
+    # 初始化 equipment
+    equipment = {
+        "weapons": [],
+        "gear": {},
+        "ammo_pool": {},
+    }
+    state["character"]["equipment"] = equipment
+
+    # ── solavie.equipment → character.equipment.weapons ──
+    solavie_equip = state.get("solavie", {}).pop("equipment", None)
+    if solavie_equip:
+        for name, desc in solavie_equip.items():
+            if "配枪" in name or "手枪" in name or "枪" in name:
+                equipment["weapons"].append({
+                    "name": name,
+                    "template": "pistol",
+                    "tags": ["suppressed"] if "消音" in name else [],
+                    "owner": "solavie",
+                    "mag_state": "full",
+                    "desc": desc,
+                })
+
+    # ── inventory → gear (匹配 config 中定义的 default_gear) ──
+    inventory = state["character"].get("inventory", {})
+    migrated_names = set()
+    for gear_name, gear_spec in default_gear.items():
+        if gear_name in inventory:
+            migrated_names.add(gear_name)
+            desc = inventory[gear_name]
+            entry = dict(gear_spec)  # 复制 bonus/slot
+            entry["desc"] = desc
+            # 便携医疗包特殊处理：保留消耗品字段
+            if "consumable" in gear_spec:
+                entry["consumable"] = dict(gear_spec["consumable"])
+            equipment["gear"][gear_name] = entry
+    for name in migrated_names:
+        del inventory[name]
+
+    # ── 武器迁移（M-Space手枪残件） ──
+    weapon_inventory_keys = [k for k in inventory if "手枪" in k and "残件" in k]
+    for name in weapon_inventory_keys:
+        desc = inventory.pop(name)
+        equipment["weapons"].append({
+            "name": name,
+            "template": "pistol",
+            "tags": [],
+            "owner": "tachimi",
+            "status": "broken",
+            "desc": desc,
+        })
+
+    # ── 弹药迁移 ──
+    ammo_keys = [k for k in inventory if "弹匣" in k or "弹药" in k]
+    for name in ammo_keys:
+        inventory.pop(name)
+        if "compact" in name.lower() or "备用" in name:
+            equipment["ammo_pool"]["compact_mags"] = equipment["ammo_pool"].get("compact_mags", 0) + 1
+
+
 def load_state():
     campaign_dir, sessions_dir, state_file = get_state_path()
     sessions_dir.mkdir(parents=True, exist_ok=True)
@@ -162,8 +235,13 @@ def load_state():
         })
         state["character"].setdefault("skills", {})
         state["character"].setdefault("stress", 0)
-        state["solavie"].setdefault("blue_fluid", 100)
+        state.setdefault("solavie", {}).setdefault("blue_fluid", 100)
         state["narrative"].setdefault("chapter", "")
+
+        # v2.1 — equipment 懒初始化 + 旧 inventory 自动迁移
+        if "equipment" not in state["character"]:
+            _migrate_inventory_to_equipment(state)
+
         return state
     return default_state()
 
@@ -397,6 +475,34 @@ def cmd_stress(args):
         print(json.dumps({"error": "未知操作。可用: apply <event>, rest, check"}, ensure_ascii=False))
 
 
+def compute_gear_bonus(equipment: dict, skill_name: str) -> int:
+    """
+    扫描角色装备，计算当前技能检定可用的装备加值。
+
+    参数:
+        equipment: character.equipment dict
+        skill_name: 完整技能名，如 "TALK:交涉"、"DEX:维修"
+
+    返回:
+        累计加值（整数）
+    """
+    total = 0
+    for gear_name, gear_spec in equipment.get("gear", {}).items():
+        bonus = gear_spec.get("bonus", {})
+        if not bonus:
+            continue
+        # 跳过纯 ac 加值（不影响检定）
+        if bonus.get("type") == "ac":
+            continue
+        # 精确匹配单一技能
+        if bonus.get("skill") == skill_name:
+            total += bonus.get("value", 0)
+        # 匹配技能列表
+        if skill_name in bonus.get("skills", []):
+            total += bonus.get("value", 0)
+    return total
+
+
 def cmd_check(args):
     """
     新检定公式: D10 + STAT + SKILL (+ coef_bonus) vs DV
@@ -485,18 +591,24 @@ def cmd_check(args):
             focus_bonus = 2
             state["narrative"]["focus"] = focus - 1
 
+    # ── 装备加值 ──
+    gear_bonus = compute_gear_bonus(
+        state["character"].get("equipment", {}), skill_name)
+
     # ── 掷骰 + 结算 ──
     d10 = Dice.d10()
     result = resolve_check(
         d10_raw=d10, stat=attr, stat_mod=stat_mod,
         skill=skill_name, skill_value=skill_value,
-        bonus=bonus + focus_bonus, dv=dc,
+        bonus=bonus + focus_bonus, gear_bonus=gear_bonus, dv=dc,
     )
 
     # ── 构建输出 ──
     out = result._asdict()
     out["attr_name"] = cfg()["character"]["attributes"][attr]["name"]
     out["solo"] = solo
+    if gear_bonus:
+        out["gear_bonus"] = gear_bonus
 
     if not solo and coef_group:
         out["coef_group"] = coef_group
@@ -697,11 +809,17 @@ def cmd_status(args):
     s = state["solavie"]
     q = state["quests"]
     # 输出 JSON 格式给 Claude 解析
+    equipment = c.get("equipment", {})
     status = {
         "character": {
             "hp": f"{c['hp']}/{c['max_hp']}", "ac": c["ac"], "money": c["money"],
             "attributes": {k: f"{v['value']}({'+' if v['mod']>=0 else ''}{v['mod']})" for k, v in cfg()["character"]["attributes"].items()},
             "inventory": c["inventory"],
+            "equipment": {
+                "weapons": [{"name": w["name"], "template": w["template"], "tags": w.get("tags",[]), "owner": w.get("owner",""), "mag_state": w.get("mag_state",""), "status": w.get("status","active")} for w in equipment.get("weapons", [])],
+                "gear": {k: {"slot": v["slot"], "bonus": v["bonus"], "consumable": v.get("consumable")} for k, v in equipment.get("gear", {}).items()},
+                "ammo_pool": equipment.get("ammo_pool", {}),
+            },
             "focus": state["narrative"].get("focus", 0),
         },
         "solavie": {
@@ -720,6 +838,51 @@ def cmd_status(args):
     print(json.dumps(status, ensure_ascii=False, indent=2))
 
 
+def _format_inventory(c: dict) -> str:
+    """格式化角色物品——装备(有加值) / 叙事道具(仅名称)分离显示"""
+    equip = c.get("equipment", {})
+    parts = []
+
+    # 武器
+    weapons = equip.get("weapons", [])
+    if weapons:
+        w_names = []
+        for w in weapons:
+            status = f" [{w.get('status','')}]" if w.get("status") else ""
+            owner = f" ({w.get('owner','')})" if w.get("owner") else ""
+            w_names.append(f"{w['name']}{status}{owner}")
+        parts.append(f"🔫 {', '.join(w_names)}")
+
+    # 装备栏（名称+加值条件）
+    gear = equip.get("gear", {})
+    if gear:
+        g_parts = []
+        for name, spec in gear.items():
+            bonus = spec.get("bonus", {})
+            if not bonus or bonus.get("type") == "ac":
+                g_parts.append(f"{name}[AC+{bonus.get('value',0)}]" if bonus.get("type") == "ac" else name)
+            elif "skill" in bonus:
+                g_parts.append(f"{name}[{bonus['skill']}+{bonus['value']}]")
+            elif "skills" in bonus:
+                g_parts.append(f"{name}[{','.join(bonus['skills'])}+{bonus['value']}]")
+        if g_parts:
+            parts.append(f"🛡️ {', '.join(g_parts)}")
+
+    # 弹药
+    ammo = equip.get("ammo_pool", {})
+    if ammo:
+        a_parts = [f"{k}×{v}" for k, v in ammo.items() if v > 0]
+        if a_parts:
+            parts.append(f"🔋 {', '.join(a_parts)}")
+
+    # 叙事道具（仅名称，不显示描述）
+    inv = c.get("inventory", {})
+    if inv:
+        parts.append(f"📦 {', '.join(inv.keys())}")
+
+    return "物品：" + " | ".join(parts) if parts else "物品：无"
+
+
 def cmd_scene(args):
     """输出场景快照——给 Claude 的上下文片段，控制在 ~300 token"""
     state = load_state()
@@ -736,7 +899,7 @@ def cmd_scene(args):
         attr_parts.append(f"{k}{sign}{v['mod']}")
     lines.append(f"主角：HP{c['hp']}/{c['max_hp']} AC{c['ac']} 💰{c['money']}银币 "
                   f"{' '.join(attr_parts)}")
-    lines.append(f"物品：{', '.join(f'{k}×{v}' for k,v in c['inventory'].items())}")
+    lines.append(_format_inventory(c))
 
     if has_companion():
         coef_parts = []
@@ -1006,6 +1169,106 @@ def cmd_gift(args):
     save_state(state)
     print(f"🎁 随从收到了 {item['name']}！开心极了喵~ (ฅ´ω`ฅ)♡")
     print(f"💖 忠诚度+2 → {state['solavie']['loyalty']} | ❤️ 心情→开心 | {item['effect']}")
+
+
+def cmd_gear(args):
+    """显示角色装备栏——检定道具 + 加值条件"""
+    state = load_state()
+    equipment = state["character"].get("equipment", {})
+    weapons = equipment.get("weapons", [])
+    gear = equipment.get("gear", {})
+    ammo = equipment.get("ammo_pool", {})
+
+    lines = ["⚔️ 装备栏"]
+
+    # 武器
+    if weapons:
+        lines.append("── 🔫 武器 ──")
+        for w in weapons:
+            status = f" [{w.get('status','')}]" if w.get("status") else ""
+            owner = f" ✦{w.get('owner','')}" if w.get("owner") else ""
+            tags = f" +{','.join(w.get('tags',[]))}" if w.get('tags') else ""
+            lines.append(f"  {w['name']}{status}{owner} | 模板:{w['template']}{tags} | 弹匣:{w.get('mag_state','?')}")
+            if w.get("desc"):
+                lines.append(f"    {w['desc']}")
+    else:
+        lines.append("── 🔫 武器 ──")
+        lines.append("  (空)")
+
+    # 装备/道具
+    if gear:
+        lines.append("── 🛡️ 装备 ──")
+        for name, spec in gear.items():
+            bonus = spec.get("bonus", {})
+            consumable = spec.get("consumable")
+            bonus_str = ""
+            if bonus:
+                if bonus.get("type") == "ac":
+                    bonus_str = f" → AC+{bonus['value']}"
+                elif "skill" in bonus:
+                    bonus_str = f" → {bonus['skill']}+{bonus['value']}"
+                elif "skills" in bonus:
+                    bonus_str = f" → {'/'.join(bonus['skills'])}+{bonus['value']}"
+            cons_str = ""
+            if consumable:
+                cons_str = f" [剩余{consumable['charges']}次, {consumable['dice']}HP]"
+            lines.append(f"  [{spec.get('slot','?')}] {name}{bonus_str}{cons_str}")
+            if spec.get("desc"):
+                lines.append(f"    {spec['desc']}")
+    else:
+        lines.append("── 🛡️ 装备 ──")
+        lines.append("  (空)")
+
+    # 弹药
+    if ammo:
+        active_ammo = {k: v for k, v in ammo.items() if v > 0}
+        if active_ammo:
+            lines.append("── 🔋 弹药 ──")
+            for k, v in active_ammo.items():
+                lines.append(f"  {k} ×{v}")
+
+    print("\n".join(lines))
+
+
+def cmd_use_item(args):
+    """使用消耗品（便携医疗包等）"""
+    state = load_state()
+    equipment = state["character"].get("equipment", {})
+    gear = equipment.get("gear", {})
+
+    item_name = args.item_name
+    if item_name not in gear:
+        print(f"❌ 没有找到物品「{item_name}」")
+        sys.exit(1)
+
+    item = gear[item_name]
+    consumable = item.get("consumable")
+    if not consumable:
+        print(f"❌ 「{item_name}」不是消耗品")
+        sys.exit(1)
+
+    if consumable["charges"] <= 0:
+        print(f"❌ 「{item_name}」已耗尽")
+        sys.exit(1)
+
+    # 执行消耗效果
+    ctype = consumable["type"]
+    if ctype == "heal":
+        d = Dice.roll(consumable["dice"])
+        heal_amount = d["total"]
+        c = state["character"]
+        old_hp = c["hp"]
+        c["hp"] = min(c["max_hp"], c["hp"] + heal_amount)
+        actual_heal = c["hp"] - old_hp
+        consumable["charges"] -= 1
+        if consumable["charges"] <= 0:
+            # 耗尽后移除消耗属性但保留物品（可补充）
+            item["_depleted"] = True
+        save_state(state)
+        print(f"🩹 使用 {item_name} → 回复 {actual_heal} HP (掷骰: {'+'.join(str(r) for r in d['rolls'])}{'+' if d.get('modifier',0) else ''}{d.get('modifier','') if d.get('modifier') else ''} = {heal_amount})")
+        print(f"   HP: {old_hp} → {c['hp']}/{c['max_hp']} | 剩余次数: {consumable['charges']}")
+    else:
+        print(f"❌ 未知消耗类型: {ctype}")
 
 
 def cmd_intel(args):
@@ -1506,6 +1769,11 @@ def main():
     p_gift = sub.add_parser("gift", help="送礼物")
     p_gift.add_argument("item_id", help="礼物ID")
 
+    sub.add_parser("gear", help="装备栏：列出检定道具")
+
+    p_use = sub.add_parser("use", help="使用消耗品")
+    p_use.add_argument("item_name", help="消耗品名称")
+
     sub.add_parser("intel", help="情报等级")
 
     # 辅助系统命令
@@ -1561,6 +1829,7 @@ def main():
         "scene": cmd_scene, "missions": cmd_missions, "accept": cmd_accept,
         "complete": cmd_complete, "grow": cmd_grow, "bond": cmd_bond,
         "shop": cmd_shop, "buy": cmd_buy, "gift": cmd_gift,
+        "gear": cmd_gear, "use": cmd_use_item,
         "intel": cmd_intel, "train": cmd_train, "dc-hint": cmd_dc_hint,
         "systems": cmd_systems,
         "intimacy": cmd_intimacy,
