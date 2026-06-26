@@ -178,7 +178,7 @@
     "regional_security": "adversarial",
     "hardware_store": "trusted_contact"
   },
-  "_updated": "2026-06-26T21:34:23.206269",
+  "_updated": "2026-06-26T21:36:53.685075",
   "session_id": "20260626_000450",
   "scene_state": {
     "current": "BASE",
@@ -196,7 +196,9 @@
   },
   "area": {
     "current_id": null,
-    "visited": [],
+    "visited": [
+      "chemical_warehouse"
+    ],
     "objects_checked": []
   },
   "clues": {
