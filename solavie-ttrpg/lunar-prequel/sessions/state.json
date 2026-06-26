@@ -178,6 +178,43 @@
     "regional_security": "adversarial",
     "hardware_store": "trusted_contact"
   },
-  "_updated": "2026-06-26T01:38:49.893032",
-  "session_id": "20260626_000450"
+  "_updated": "2026-06-26T21:34:23.206269",
+  "session_id": "20260626_000450",
+  "scene_state": {
+    "current": "BASE",
+    "previous": "EXPLORE",
+    "transition_narrative": null,
+    "locked": false
+  },
+  "combat_state": {
+    "active": false,
+    "round": 0,
+    "initiative_order": [],
+    "current_index": 0,
+    "enemies": [],
+    "allies": []
+  },
+  "area": {
+    "current_id": null,
+    "visited": [],
+    "objects_checked": []
+  },
+  "clues": {
+    "discovered": [],
+    "analyzed": []
+  },
+  "mission_archive": [
+    {
+      "mission_id": "EM-2115-0147",
+      "title": "ELF 背景调查",
+      "completed_at": "2026-06-26T21:33:53.608755",
+      "rating": "success",
+      "summary": "测试任务摘要：塔琪米在工业东区侦察ELF活动。",
+      "intel_gained": 0,
+      "key_discoveries": [],
+      "areas_visited": [],
+      "npcs_encountered": [],
+      "companion_events": []
+    }
+  ]
 }

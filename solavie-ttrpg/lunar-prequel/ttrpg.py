@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-ttrpg.py — 🎲 灰烬纪元 · TTRPG 引擎 v2.0
+ttrpg.py — 🎲 灰烬纪元 · TTRPG 引擎 v2.2
 
 纯 CLI 工具，不调 API，不生成叙事。
-D10 检定 / 战斗结算 / 压力管理 / 状态持久化。
+D10 检定 / 战斗结算 / 压力管理 / 状态持久化 / 场景状态机。
 
 用法：
   python ttrpg.py roll d10                  # 掷骰
@@ -18,6 +18,17 @@ D10 检定 / 战斗结算 / 压力管理 / 状态持久化。
   python ttrpg.py save                      # 存档
   python ttrpg.py load <file>               # 读档
   python ttrpg.py new                       # 重置
+
+  # v2.2 场景状态机
+  python ttrpg.py scene-state               # 查看场景状态
+  python ttrpg.py ss-set <STATE>            # 切换状态
+  python ttrpg.py area <id>                 # 进入区域
+  python ttrpg.py clue-discover <id>        # 发现线索
+  python ttrpg.py clue-analyze <id>         # 分析线索
+  python ttrpg.py combat-state init         # 初始化战斗
+  python ttrpg.py combat-state next         # 推进回合
+  python ttrpg.py combat-state end          # 结束战斗
+  python ttrpg.py marchive list             # 任务归档
 """
 import sys
 import json
@@ -148,6 +159,31 @@ def default_state():
             "mspace": "unknown",
             "regional_security": "adversarial",
         },
+        # v2.2 — 场景状态机 + 任务归档
+        "scene_state": {
+            "current": "BASE",
+            "previous": None,
+            "transition_narrative": None,
+            "locked": False,
+        },
+        "combat_state": {
+            "active": False,
+            "round": 0,
+            "initiative_order": [],
+            "current_index": 0,
+            "enemies": [],
+            "allies": [],
+        },
+        "area": {
+            "current_id": None,
+            "visited": [],
+            "objects_checked": [],
+        },
+        "clues": {
+            "discovered": [],
+            "analyzed": [],
+        },
+        "mission_archive": [],
     }
 
 
@@ -241,6 +277,24 @@ def load_state():
         # v2.1 — equipment 懒初始化 + 旧 inventory 自动迁移
         if "equipment" not in state["character"]:
             _migrate_inventory_to_equipment(state)
+
+        # v2.2 — 场景状态机 + 区域/线索/归档
+        state.setdefault("scene_state", {
+            "current": "BASE", "previous": None,
+            "transition_narrative": None, "locked": False,
+        })
+        state.setdefault("combat_state", {
+            "active": False, "round": 0,
+            "initiative_order": [], "current_index": 0,
+            "enemies": [], "allies": [],
+        })
+        state.setdefault("area", {
+            "current_id": None, "visited": [], "objects_checked": [],
+        })
+        state.setdefault("clues", {
+            "discovered": [], "analyzed": [],
+        })
+        state.setdefault("mission_archive", [])
 
         return state
     return default_state()
@@ -959,6 +1013,13 @@ def cmd_scene(args):
             clock_parts.append(f"{name}={cv}")
         lines.append(f"时钟：{' | '.join(clock_parts)}")
 
+    # 场景状态 + 区域（v2.2）
+    ss = state.get("scene_state", {})
+    lines.append(f"场景状态：{ss.get('current', '?')}")
+    area = state.get("area", {})
+    if area.get("current_id"):
+        lines.append(f"当前区域：{area['current_id']} | 已探索：{', '.join(area.get('visited', [])) or '无'}")
+
     print("\n".join(lines))
 
 
@@ -1663,6 +1724,507 @@ def cmd_luck(args):
 
 
 # ═══════════════════════════════════════════
+#  v2.2 场景状态机 — 状态转换 + 区域/线索/归档
+# ═══════════════════════════════════════════
+
+VALID_TRANSITIONS = {
+    "BASE":    {"BASE", "MISSION"},
+    "MISSION": {"EXPLORE"},
+    "EXPLORE": {"BASE", "COMBAT"},
+    "COMBAT":  {"EXPLORE"},
+}
+
+TRANSITION_DESC = {
+    ("BASE", "MISSION"): "接任务出发",
+    ("MISSION", "EXPLORE"): "到达任务区域（自动）",
+    ("EXPLORE", "COMBAT"): "遇敌/开火",
+    ("COMBAT", "EXPLORE"): "战斗结束",
+    ("EXPLORE", "BASE"): "撤离/任务完成",
+    ("BASE", "BASE"): "日常活动",
+}
+
+
+def cmd_scene_state(args):
+    """查看当前场景状态和允许的转换"""
+    state = load_state()
+    ss = state["scene_state"]
+    current = ss["current"]
+    allowed = sorted(VALID_TRANSITIONS.get(current, set()))
+    out = {
+        "current": current,
+        "previous": ss.get("previous"),
+        "locked": ss.get("locked", False),
+        "allowed_transitions": allowed,
+        "descriptions": {t: TRANSITION_DESC.get((current, t), "") for t in allowed},
+        "transition_narrative": ss.get("transition_narrative"),
+    }
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
+def cmd_scene_state_set(args):
+    """切换场景状态（引擎验证合法性）"""
+    state = load_state()
+    target = args.state.upper()
+    ss = state["scene_state"]
+    current = ss["current"]
+    allowed = VALID_TRANSITIONS.get(current, set())
+
+    if target not in allowed:
+        print(json.dumps({
+            "error": f"非法转换：{current} → {target}",
+            "current": current,
+            "allowed": sorted(allowed),
+            "hint": f"从 {current} 只能转换到: {', '.join(sorted(allowed))}",
+        }, ensure_ascii=False, indent=2))
+        sys.exit(1)
+
+    # 执行状态转换
+    previous = current
+    ss["current"] = target
+    ss["previous"] = previous
+    ss["transition_narrative"] = None
+
+    result = {
+        "from": previous,
+        "to": target,
+        "description": TRANSITION_DESC.get((previous, target), ""),
+    }
+
+    # ── EXPLORE → BASE 副作用 ──
+    if previous == "EXPLORE" and target == "BASE":
+        # 结算任务（仅当 active 是完整任务对象且有关键字段时）
+        active = state["quests"].get("active")
+        settlement = None
+        if active and isinstance(active, dict) and "growth" in active and args.rating:
+            settlement = settle_quest(state, args.rating)
+            result["settlement"] = settlement
+
+        # 清空临时数据
+        area = state["area"]
+        if area["current_id"]:
+            area["visited"].append(area["current_id"])
+        area["current_id"] = None
+        area["objects_checked"] = []
+
+        state["clues"]["discovered"] = []
+        state["clues"]["analyzed"] = []
+
+        # 重置战斗状态
+        state["combat_state"] = {
+            "active": False, "round": 0,
+            "initiative_order": [], "current_index": 0,
+            "enemies": [], "allies": [],
+        }
+
+        result["purge"] = "临时数据已清空（区域/线索/战斗状态）"
+        result["hint"] = "请调用 mission-archive add 写入任务摘要喵~"
+
+    # ── BASE → MISSION 副作用 ──
+    if previous == "BASE" and target == "MISSION":
+        area = state["area"]
+        area["visited"] = []
+        area["objects_checked"] = []
+        state["clues"]["discovered"] = []
+        state["clues"]["analyzed"] = []
+
+    # ── COMBAT → EXPLORE 副作用 ──
+    if previous == "COMBAT" and target == "EXPLORE":
+        state["combat_state"]["active"] = False
+        result["hint"] = "战斗结束——请生成过渡叙事后继续探索"
+
+    save_state(state)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+def cmd_scene_state_transition(args):
+    """查看最近一次状态转换信息"""
+    state = load_state()
+    ss = state["scene_state"]
+    out = {
+        "current": ss["current"],
+        "previous": ss.get("previous"),
+        "transition_narrative": ss.get("transition_narrative"),
+        "locked": ss.get("locked", False),
+    }
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
+# ── 区域管理 ──
+def _load_areas_config():
+    """加载区域配置文件"""
+    areas_path = SCRIPT_DIR / "config" / "areas.json"
+    if not areas_path.exists():
+        return {}
+    with open(areas_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def cmd_area(args):
+    """进入区域——输出物件/感官/行动/出口"""
+    state = load_state()
+    areas = _load_areas_config()
+
+    if args.area_id not in areas:
+        print(json.dumps({
+            "error": f"未知区域：{args.area_id}",
+            "available": list(areas.keys()),
+        }, ensure_ascii=False, indent=2))
+        sys.exit(1)
+
+    area_def = areas[args.area_id]
+    state["area"]["current_id"] = args.area_id
+    save_state(state)
+
+    out = {
+        "area_id": args.area_id,
+        "name": area_def["name"],
+        "state": area_def.get("state", "EXPLORE"),
+        "overview": area_def.get("overview"),
+        "objects": area_def.get("objects", []),
+        "sensory": area_def.get("sensory"),
+        "exits": area_def.get("exits", []),
+        "hazards": area_def.get("hazards", []),
+    }
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
+def cmd_area_list(args):
+    """列出当前区域可到达的相邻区域"""
+    state = load_state()
+    areas = _load_areas_config()
+
+    current_id = state["area"]["current_id"]
+    if not current_id or current_id not in areas:
+        print(json.dumps({
+            "error": "当前不在任何区域",
+            "hint": "使用 area <id> 进入区域",
+            "available_root_areas": [
+                aid for aid, adef in areas.items()
+                if adef.get("state") == "MISSION"
+            ],
+        }, ensure_ascii=False, indent=2))
+        sys.exit(1)
+
+    current_area = areas[current_id]
+    exits = current_area.get("exits", [])
+    exit_details = []
+    for exit_id in exits:
+        if exit_id in areas:
+            ea = areas[exit_id]
+            exit_details.append({
+                "id": exit_id,
+                "name": ea["name"],
+                "state": ea.get("state", "EXPLORE"),
+            })
+
+    out = {
+        "current": {"id": current_id, "name": current_area["name"]},
+        "exits": exit_details,
+        "visited": state["area"].get("visited", []),
+    }
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
+# ── 线索管理 ──
+def _load_clues_config():
+    """加载线索配置文件"""
+    clues_path = SCRIPT_DIR / "config" / "clues.json"
+    if not clues_path.exists():
+        return {}
+    with open(clues_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def cmd_clue_discover(args):
+    """记录发现线索（仅登记，未分析）"""
+    state = load_state()
+    clues_cfg = _load_clues_config()
+
+    if args.clue_id not in clues_cfg:
+        print(json.dumps({
+            "error": f"未知线索：{args.clue_id}",
+        }, ensure_ascii=False, indent=2))
+        sys.exit(1)
+
+    discovered = state["clues"]["discovered"]
+    if args.clue_id not in discovered:
+        discovered.append(args.clue_id)
+
+    clue_def = clues_cfg[args.clue_id]
+    out = {
+        "clue_id": args.clue_id,
+        "name": clue_def["name"],
+        "importance": clue_def["importance"],
+        "unlock_skill": clue_def.get("unlock_skill"),
+        "unlock_dc": clue_def.get("unlock_dc"),
+        "discovered": True,
+        "hint": "使用 clue analyze <id> 进行技能检定后分析此线索",
+    }
+
+    save_state(state)
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
+def cmd_clue_analyze(args):
+    """分析线索——返回深度信息"""
+    state = load_state()
+    clues_cfg = _load_clues_config()
+
+    if args.clue_id not in clues_cfg:
+        print(json.dumps({
+            "error": f"未知线索：{args.clue_id}",
+        }, ensure_ascii=False, indent=2))
+        sys.exit(1)
+
+    clue_def = clues_cfg[args.clue_id]
+    analyzed = state["clues"]["analyzed"]
+
+    if args.clue_id not in analyzed:
+        analyzed.append(args.clue_id)
+
+    out = {
+        "clue_id": args.clue_id,
+        "name": clue_def["name"],
+        "importance": clue_def["importance"],
+        "raw_facts": clue_def.get("raw_facts"),
+        "analyzed_facts": clue_def.get("analyzed_facts"),
+        "related_clues": clue_def.get("related_clues", []),
+        "unlocks_area": clue_def.get("unlocks_area"),
+    }
+
+    save_state(state)
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
+def cmd_clue_list(args):
+    """列出当前已发现/已分析的线索"""
+    state = load_state()
+    clues_cfg = _load_clues_config()
+    discovered = state["clues"]["discovered"]
+    analyzed = state["clues"]["analyzed"]
+
+    out = {
+        "discovered": [
+            {"id": cid, "name": clues_cfg.get(cid, {}).get("name", cid)}
+            for cid in discovered
+        ],
+        "analyzed": [
+            {"id": cid, "name": clues_cfg.get(cid, {}).get("name", cid)}
+            for cid in analyzed
+        ],
+        "pending": [
+            {"id": cid, "name": clues_cfg.get(cid, {}).get("name", cid)}
+            for cid in discovered if cid not in analyzed
+        ],
+    }
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
+# ── 战斗状态管理 ──
+def cmd_combat_state(args):
+    """战斗状态管理：init / next / end"""
+    state = load_state()
+
+    if args.action == "init":
+        cs = state["combat_state"]
+        cs["active"] = True
+        cs["round"] = 1
+        cs["current_index"] = 0
+
+        # 从参数解析敌人和盟友
+        enemies = []
+        if args.enemies:
+            for i, e in enumerate(args.enemies.split(",")):
+                e = e.strip()
+                enemies.append({
+                    "id": f"enemy_{i+1}",
+                    "name": e,
+                    "archetype": "light",
+                    "hp": None,
+                    "weapon": "pistol",
+                    "alive": True,
+                })
+        allies = []
+        if args.allies:
+            for i, a in enumerate(args.allies.split(",")):
+                a = a.strip()
+                allies.append({
+                    "id": f"ally_{i+1}",
+                    "name": a,
+                    "hp": None,
+                    "alive": True,
+                })
+
+        cs["enemies"] = enemies
+        cs["allies"] = allies
+
+        # 构建先攻顺序
+        order = ["tachimi"]
+        if has_companion():
+            order.append("solavie")
+        for a in allies:
+            order.append(a["id"])
+        for e in enemies:
+            order.append(e["id"])
+        cs["initiative_order"] = order
+
+        save_state(state)
+        out = {
+            "combat_started": True,
+            "round": 1,
+            "initiative_order": order,
+            "enemies": enemies,
+            "allies": allies,
+        }
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+
+    elif args.action == "next":
+        cs = state["combat_state"]
+        if not cs["active"]:
+            print(json.dumps({"error": "没有活跃的战斗"}, ensure_ascii=False))
+            sys.exit(1)
+
+        order = cs["initiative_order"]
+        current = cs["current_index"]
+
+        # 推进到下一个存活单位
+        for _ in range(len(order)):
+            current = (current + 1) % len(order)
+            unit_id = order[current]
+            # 检查单位是否还存活
+            alive = True
+            for e in cs.get("enemies", []):
+                if e["id"] == unit_id and not e.get("alive", True):
+                    alive = False
+            if alive:
+                break
+
+        cs["current_index"] = current
+        if current == 0:
+            cs["round"] += 1
+
+        save_state(state)
+        out = {
+            "round": cs["round"],
+            "current_unit": order[current],
+            "initiative_order": order,
+            "phase": "new_round" if current == 0 else "next_actor",
+        }
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+
+    elif args.action == "end":
+        cs = state["combat_state"]
+        cs["active"] = False
+
+        # 生成战斗结果摘要
+        enemies_killed = [e for e in cs.get("enemies", []) if not e.get("alive", True)]
+        enemies_survived = [e for e in cs.get("enemies", []) if e.get("alive", True)]
+
+        result = {
+            "combat_ended": True,
+            "total_rounds": cs["round"],
+            "enemies_killed": [e["name"] for e in enemies_killed],
+            "enemies_survived": [e["name"] for e in enemies_survived],
+            "hint": "请运行 scene-state set EXPLORE 回到探索状态",
+        }
+        save_state(state)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+
+    else:
+        # 查看当前战斗状态
+        cs = state["combat_state"]
+        if not cs["active"]:
+            print(json.dumps({"active": False, "hint": "没有活跃的战斗"}, ensure_ascii=False))
+        else:
+            order = cs["initiative_order"]
+            current_idx = cs["current_index"]
+            out = {
+                "active": True,
+                "round": cs["round"],
+                "initiative_order": order,
+                "current_unit": order[current_idx] if current_idx < len(order) else None,
+                "enemies": cs.get("enemies", []),
+                "allies": cs.get("allies", []),
+            }
+            print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
+# ── 任务归档 ──
+def cmd_mission_archive(args):
+    """任务归档管理：list / add / show"""
+    state = load_state()
+
+    if args.archive_action == "list":
+        archive = state.get("mission_archive", [])
+        if not archive:
+            print(json.dumps({"archive": [], "count": 0, "hint": "暂无已完成任务"}, ensure_ascii=False))
+        else:
+            summaries = [
+                {
+                    "mission_id": m["mission_id"],
+                    "title": m["title"],
+                    "completed_at": m["completed_at"],
+                    "rating": m["rating"],
+                }
+                for m in archive
+            ]
+            print(json.dumps({"archive": summaries, "count": len(summaries)}, ensure_ascii=False, indent=2))
+
+    elif args.archive_action == "add":
+        archive = state.setdefault("mission_archive", [])
+        active = state["quests"].get("active")
+
+        # 生成新的归档条目
+        mission_id = "unknown"
+        mission_title = "未命名"
+        if isinstance(active, dict):
+            mission_id = active.get("id", "unknown")
+            mission_title = active.get("title", "未命名")
+        elif isinstance(active, str):
+            mission_title = active
+
+        entry = {
+            "mission_id": mission_id,
+            "title": mission_title,
+            "completed_at": datetime.now().isoformat(),
+            "rating": args.rating or "unknown",
+            "summary": args.summary or "",
+            "intel_gained": 0,
+            "key_discoveries": list(state["clues"].get("analyzed", [])),
+            "areas_visited": list(state["area"].get("visited", [])),
+            "npcs_encountered": [],
+            "companion_events": [],
+        }
+        archive.append(entry)
+
+        # 清空临时数据
+        state["area"]["current_id"] = None
+        state["area"]["objects_checked"] = []
+        state["clues"]["discovered"] = []
+        state["clues"]["analyzed"] = []
+
+        save_state(state)
+        print(json.dumps({
+            "archived": entry["mission_id"],
+            "title": entry["title"],
+            "archive_count": len(archive),
+            "purge": "临时上下文已清空",
+        }, ensure_ascii=False, indent=2))
+
+    elif args.archive_action == "show":
+        archive = state.get("mission_archive", [])
+        target = args.archive_id
+        match = next((m for m in archive if m["mission_id"] == target), None)
+        if not match:
+            print(json.dumps({
+                "error": f"未找到任务 {target}",
+                "available": [m["mission_id"] for m in archive],
+            }, ensure_ascii=False, indent=2))
+            sys.exit(1)
+        print(json.dumps(match, ensure_ascii=False, indent=2))
+
+
+# ═══════════════════════════════════════════
 #  主入口
 # ═══════════════════════════════════════════
 def main():
@@ -1804,6 +2366,41 @@ def main():
     p_log = sub.add_parser("log", help="追加叙事事件")
     p_log.add_argument("text", help="事件描述（一句话）")
 
+    # ── v2.2 场景状态机命令 ──
+    sub.add_parser("scene-state", help="场景状态: 查看当前状态和允许的转换")
+
+    p_ss_set = sub.add_parser("scene-state-set", aliases=["ss-set"], help="场景状态: 切换状态")
+    p_ss_set.add_argument("state", help="目标状态 BASE/MISSION/EXPLORE/COMBAT")
+    p_ss_set.add_argument("--rating", default=None, choices=["fail","partial","success","great","legend"],
+                          help="任务评级（EXPLORE→BASE 时使用）")
+
+    sub.add_parser("scene-state-transition", aliases=["ss-trans"], help="场景状态: 查看最近转换")
+
+    p_area = sub.add_parser("area", help="区域: 进入区域")
+    p_area.add_argument("area_id", help="区域ID")
+
+    sub.add_parser("area-list", aliases=["areas"], help="区域: 列出相邻区域")
+
+    p_clue_d = sub.add_parser("clue-discover", aliases=["cdisc"], help="线索: 记录发现")
+    p_clue_d.add_argument("clue_id", help="线索ID")
+
+    p_clue_a = sub.add_parser("clue-analyze", aliases=["canalyze"], help="线索: 分析")
+    p_clue_a.add_argument("clue_id", help="线索ID")
+
+    sub.add_parser("clue-list", aliases=["clues"], help="线索: 列出已发现/已分析")
+
+    p_cs = sub.add_parser("combat-state", aliases=["cstate"], help="战斗状态: 管理")
+    p_cs.add_argument("action", nargs="?", default="show",
+                      choices=["init", "next", "end", "show"])
+    p_cs.add_argument("--enemies", default=None, help="敌人名称，逗号分隔（init时）")
+    p_cs.add_argument("--allies", default=None, help="盟友名称，逗号分隔（init时）")
+
+    p_ma = sub.add_parser("mission-archive", aliases=["marchive"], help="任务归档: 管理")
+    p_ma.add_argument("archive_action", help="list / add / show")
+    p_ma.add_argument("archive_id", nargs="?", default=None, help="任务ID（show时）")
+    p_ma.add_argument("--summary", default="", help="任务摘要（add时）")
+    p_ma.add_argument("--rating", default=None, help="任务评级（add时，可选）")
+
     args = parser.parse_args()
     if not args.command:
         parser.print_help()
@@ -1837,6 +2434,16 @@ def main():
         "save": cmd_save, "load": cmd_load,
         "new": cmd_new, "log": cmd_log, "luck": cmd_luck,
         "queue": cmd_queue, "next": cmd_next,
+        # v2.2 场景状态机
+        "scene-state": cmd_scene_state,
+        "scene-state-set": cmd_scene_state_set, "ss-set": cmd_scene_state_set,
+        "scene-state-transition": cmd_scene_state_transition, "ss-trans": cmd_scene_state_transition,
+        "area": cmd_area, "area-list": cmd_area_list, "areas": cmd_area_list,
+        "clue-discover": cmd_clue_discover, "cdisc": cmd_clue_discover,
+        "clue-analyze": cmd_clue_analyze, "canalyze": cmd_clue_analyze,
+        "clue-list": cmd_clue_list, "clues": cmd_clue_list,
+        "combat-state": cmd_combat_state, "cstate": cmd_combat_state,
+        "mission-archive": cmd_mission_archive, "marchive": cmd_mission_archive,
     }
     cmds[args.command](args)
 
