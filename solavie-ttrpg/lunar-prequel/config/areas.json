@@ -1,0 +1,127 @@
+{
+  "_meta": {
+    "chapter": "正章/01-开端",
+    "note": "区域定义按场景组织。MISSION 级区域提供总览，EXPLORE 级区域提供详细物件/感官。"
+  },
+  "industrial_east": {
+    "name": "工业东区",
+    "state": "MISSION",
+    "parent_mission": null,
+    "overview": "废弃化学品仓库群沿河排列，铁楼梯锈蚀，棚顶半塌。墙上喷着新旧交叠的涂鸦。空气里残留氯气微甜。",
+    "entry_zones": ["chemical_warehouse", "underground_pipes"],
+    "clock_advance": "elf_countdown",
+    "clock_on_entry": 1
+  },
+  "chemical_warehouse": {
+    "name": "废弃化学品仓库",
+    "state": "EXPLORE",
+    "parent_mission": "industrial_east",
+    "objects": [
+      {"id": "supply_crate", "desc": "翻倒的铁皮箱，里面有被水浸过的纸张，部分字迹仍可辨认", "clue_id": "elf_supply_list"},
+      {"id": "floor_tracks", "desc": "地面积水中的新鲜脚印，不止一个人，通向管廊入口", "clue_id": null},
+      {"id": "chemical_drums", "desc": "墙角堆着标有腐蚀警告的铁桶，其中一个的盖子没拧紧", "clue_id": null},
+      {"id": "abandoned_tarp", "desc": "塑料布盖着一堆东西，边缘露出金属反光", "clue_id": null}
+    ],
+    "sensory": "积水没过脚踝，脚步声在空旷仓库里回响。空气里有氯气的微甜，混着铁锈和霉菌。棚顶裂缝透进几条灰白的光。",
+    "exits": ["underground_pipes", "warehouse_exterior"],
+    "hazards": ["chemical_drums"],
+    "combat_dv_mod": 0
+  },
+  "underground_pipes": {
+    "name": "地下管廊",
+    "state": "EXPLORE",
+    "parent_mission": "industrial_east",
+    "objects": [
+      {"id": "wall_markings", "desc": "管廊墙上的喷涂标识——箭头、数字、简笔符号。不是随手的涂鸦", "clue_id": "elf_wall_markings"},
+      {"id": "radio_device", "desc": "卡在水管支架上的手持无线电，外壳摔裂了，电池指示灯还剩一格", "clue_id": "elf_radio"},
+      {"id": "water_depth", "desc": "积水在这里更深，水面平静，但底下可能有什么", "clue_id": null},
+      {"id": "recent_tracks", "desc": "墙上的湿手印，还没干透", "clue_id": null}
+    ],
+    "sensory": "管廊狭窄，墙壁一直在滴水。积水冰凉，踩着碎玻璃和铁锈渣。偶尔从管道深处传来金属膨胀的闷响。",
+    "exits": ["chemical_warehouse", "pipe_junction"],
+    "hazards": ["flooding", "low_visibility"],
+    "combat_dv_mod": 2
+  },
+  "pipe_junction": {
+    "name": "管廊交汇点",
+    "state": "EXPLORE",
+    "parent_mission": "industrial_east",
+    "objects": [
+      {"id": "elf_stash", "desc": "防水袋堆在管道夹层里。袋子里有干粮、电池、绷带，还有几本旧杂志", "clue_id": null},
+      {"id": "meeting_marks", "desc": "水泥地上用粉笔画的圆圈和箭头。圆圈旁边的墙上写着日期——最近一次是昨天", "clue_id": null},
+      {"id": "escape_ladder", "desc": "生锈的铁梯通向地面。井盖半开，透进一圈白光", "clue_id": null}
+    ],
+    "sensory": "这里空间稍宽，空气流动更好。远处有隐约的诵经声，被风切成断断续续的音节，节奏机械得不像活人。",
+    "exits": ["underground_pipes", "riverside_docks"],
+    "hazards": ["ambush_point"],
+    "combat_dv_mod": 1
+  },
+  "mspace_logistics": {
+    "name": "M-Space 东区物流中心",
+    "state": "MISSION",
+    "parent_mission": null,
+    "overview": "灰色混凝土方盒子，三层地面加至少一层地下。挂'工业材料转运'牌子。停车场四辆无标厢式货车。摄像头覆盖停车场和一楼大厅。",
+    "entry_zones": ["mspace_lobby"],
+    "clock_advance": null,
+    "clock_on_entry": null
+  },
+  "mspace_lobby": {
+    "name": "物流中心一楼大厅",
+    "state": "EXPLORE",
+    "parent_mission": "mspace_logistics",
+    "objects": [
+      {"id": "freight_terminal", "desc": "靠墙的灰色终端机，屏幕显示货运记录查询界面。访客权限可看非密级内容", "clue_id": "mspace_freight_records"},
+      {"id": "b1_staircase", "desc": "楼梯口的不锈钢门。门上贴着一张白底红字标牌：非授权人员禁止", "clue_id": "mspace_b1_staircase"},
+      {"id": "security_desk", "desc": "接待台后面的安保坐席。监视器显示停车场和一楼走廊的实时画面", "clue_id": null},
+      {"id": "worker_noticeboard", "desc": "公告板上钉着排班表和一张手写的'夜班注意事项'", "clue_id": null}
+    ],
+    "sensory": "大厅的荧光灯管一直在闪，发出细微的电流声。空调温度开得很低，空气里有清洁剂的柠檬味。前台接待员的键盘不停地响。",
+    "exits": ["mspace_parking", "mspace_b1"],
+    "hazards": ["security_cameras", "guard_patrol"],
+    "combat_dv_mod": 0
+  },
+  "mspace_parking": {
+    "name": "物流中心停车场",
+    "state": "EXPLORE",
+    "parent_mission": "mspace_logistics",
+    "objects": [
+      {"id": "unmarked_trucks", "desc": "四辆无标白色厢式货车，牌照都是B市本地号段。车厢门锁着", "clue_id": "mspace_trucks"},
+      {"id": "loading_bay", "desc": "装货口的卷帘门半开着，里面堆着木箱。叉车停在旁边，钥匙还插着", "clue_id": null},
+      {"id": "exterior_camera", "desc": "停车场东角的摄像头。它的扫描周期有盲区——每转一圈有八秒对着墙", "clue_id": null}
+    ],
+    "sensory": "冷风从河面吹来。停车场沥青地面上的裂缝里长着枯草。一辆货车引擎盖还有余温。",
+    "exits": ["mspace_lobby"],
+    "hazards": ["security_cameras"],
+    "combat_dv_mod": 0
+  },
+  "hardware_store": {
+    "name": "五金行",
+    "state": "BASE",
+    "parent_mission": null,
+    "objects": [
+      {"id": "store_shelves", "desc": "铁皮货架从地板堆到天花板。各种零件分装在没贴标签的纸箱里", "clue_id": null},
+      {"id": "boss_desk", "desc": "收银台后面一把折叠椅，一个搪瓷杯。杯里的茶还冒着热气", "clue_id": null},
+      {"id": "broken_motor", "desc": "老板让塔琪米修的坏电机，从东区废品站捡回来的", "clue_id": null}
+    ],
+    "sensory": "五金行的空气里全是机油和金属屑的味道。暖黄的灯泡用铁丝吊在货架上方，轻轻晃着。老板用搪瓷杯喝茶。",
+    "exits": ["sid_apartment"],
+    "hazards": [],
+    "quest_hub": "hardware_store",
+    "combat_dv_mod": 0
+  },
+  "sid_apartment": {
+    "name": "SID 外勤公寓",
+    "state": "BASE",
+    "parent_mission": null,
+    "objects": [
+      {"id": "encrypted_channel", "desc": "二手笔记本上运行的加密通讯频道。M-robot 女主管的联络窗口", "clue_id": null},
+      {"id": "case_file", "desc": "摊在桌上的任务档案 #EM-2115-0147。附件是过去两周的ELF活动记录", "clue_id": null},
+      {"id": "solavie_body", "desc": "索拉维尔的M-robot高定线躯干，P国轴承钢骨架在灯光下泛着暗银色", "clue_id": null}
+    ],
+    "sensory": "窗外冷却塔蒸汽在阳光里散成雾。17层的视野可以看见河湾和工业东区的烟囱线。室内只有二手笔记本风扇的嗡嗡声。",
+    "exits": ["hardware_store"],
+    "hazards": [],
+    "quest_hub": "sid_supervisor",
+    "combat_dv_mod": 0
+  }
+}

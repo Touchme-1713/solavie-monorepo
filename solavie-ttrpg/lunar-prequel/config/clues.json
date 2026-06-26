@@ -1,0 +1,101 @@
+{
+  "_meta": {
+    "chapter": "正章/01-开端",
+    "note": "线索按 clue_id 索引。raw_facts 是检定成功后的基础描述，analyzed_facts 是深入分析后的揭示。"
+  },
+  "elf_supply_list": {
+    "id": "elf_supply_list",
+    "name": "ELF 物资清单",
+    "area": "chemical_warehouse",
+    "importance": "major",
+    "unlock_skill": "PERCP:侦查",
+    "unlock_dc": 12,
+    "raw_facts": "纸张被水浸过，但部分条目仍可辨认：工业雷管×8、定时继电器×4、民用波段无线电×3。最下面一行字迹不同——'P区管廊入口，22:00，别迟到'。",
+    "analyzed_facts": "清单上大部分物资被水毁无法辨认。可辨的几项全是指定引爆装置组件——不是矿用的，是军用级别的定时起爆配置。最后一行是手写补充，说明这批物资的交接已经安排好了。今晚十点，P区管廊。",
+    "related_clues": ["elf_wall_markings"],
+    "unlocks_area": null,
+    "clock_advance": null
+  },
+  "elf_wall_markings": {
+    "id": "elf_wall_markings",
+    "name": "管廊喷涂标识",
+    "area": "underground_pipes",
+    "importance": "critical",
+    "unlock_skill": "PERCP:侦查",
+    "unlock_dc": 13,
+    "raw_facts": "管廊墙上的喷涂不是随手的涂鸦。箭头指向同一个方向（下游），数字标记了距离（以百米为单位），还有一组重复出现的简笔符号——一个圆被三条线穿过。",
+    "analyzed_facts": "这是一套简化的战术行动标识系统。箭头是集结路线，数字是距离标记，三线符号标记了'物资缓存点'——ELF 在管廊里预先布置了至少六个物资点。他们不是随意活动，是在为一次协调行动做准备。",
+    "related_clues": ["elf_supply_list", "elf_radio"],
+    "unlocks_area": null,
+    "clock_advance": null
+  },
+  "elf_radio": {
+    "id": "elf_radio",
+    "name": "遗忘的无线电",
+    "area": "underground_pipes",
+    "importance": "major",
+    "unlock_skill": "PERCP:信号分析",
+    "unlock_dc": 14,
+    "raw_facts": "手持无线电的频段预设了三个频道。外壳上的标签写着一个名字和一组编号。电池还剩一格。",
+    "analyzed_facts": "三个预设频道全部使用民用波段——ELF 在用公开频率通信，不加密。名字和编号是行动组成员的标识。如果能监听这些频道，可以截获 ELF 的行动通讯。",
+    "related_clues": ["elf_wall_markings"],
+    "unlocks_area": null,
+    "clock_advance": null
+  },
+  "mspace_freight_records": {
+    "id": "mspace_freight_records",
+    "name": "货运记录异常",
+    "area": "mspace_lobby",
+    "importance": "major",
+    "unlock_skill": "PERCP:设备诊断",
+    "unlock_dc": 14,
+    "raw_facts": "货运终端显示近期进出货记录。东区物流中心过去两周的出货量比前三周平均值增加了60%，但对应的进货记录没有匹配。多出来的货从哪来的？",
+    "analyzed_facts": "出货量的增加集中在夜班时段，对应班次记录显示'工业材料转运——长期合同'。但长期合同编号在系统里查不到对应的签约方。有人在做账外转运。",
+    "related_clues": ["mspace_trucks", "mspace_b1_staircase"],
+    "unlocks_area": null,
+    "clock_advance": "mspace_lockdown"
+  },
+  "mspace_b1_staircase": {
+    "id": "mspace_b1_staircase",
+    "name": "B1 层禁区",
+    "area": "mspace_lobby",
+    "importance": "critical",
+    "unlock_skill": null,
+    "unlock_dc": null,
+    "raw_facts": "不锈钢门紧闭。刷卡器旁边的指示灯是红色的。标牌上写着'非授权人员禁止'，字是白底红字，新的。门缝里没有光透出来。",
+    "analyzed_facts": null,
+    "related_clues": ["mspace_freight_records"],
+    "unlocks_area": "mspace_b1",
+    "clock_advance": null,
+    "note": "这个'线索'本身不需要检定就能看到，但进入B1需要 STLTH:隐匿 DC16 或 PERCP:设备诊断 DC15 绕过门禁。"
+  },
+  "mspace_trucks": {
+    "id": "mspace_trucks",
+    "name": "无标货车",
+    "area": "mspace_parking",
+    "importance": "minor",
+    "unlock_skill": "PERCP:侦查",
+    "unlock_dc": 11,
+    "raw_facts": "四辆白色厢式货车。牌照号都是 B 市本地号段。车厢门锁着，但从尾门缝隙可以看到车厢底板上新的刮痕——最近装卸过重型货物。",
+    "analyzed_facts": "牌照号可以追查。其中一辆的车主登记为'东河工业材料有限公司'——一个在ATO商业注册里查不到的公司名。空壳公司。",
+    "related_clues": ["mspace_freight_records"],
+    "unlocks_area": null,
+    "clock_advance": null
+  },
+  "hardware_detonators": {
+    "id": "hardware_detonators",
+    "name": "五金行的不寻常买卖",
+    "area": "hardware_store",
+    "importance": "major",
+    "unlock_skill": "TALK:套话",
+    "unlock_dc": 10,
+    "raw_facts": "老板压低了声音：'最近有生面孔来买工业级雷管引信。不是矿用的那种。还买了一批定时继电器。'他用下巴指了一下柜台下面——那儿放着一盒没拆封的雷管。'他们付现金。'",
+    "analyzed_facts": "工业级雷管引信 + 定时继电器 = 简易定时爆炸装置的完整引爆组件。老板说'不是矿用的'——矿用雷管是标准件，市面上常见。他特意说'不是矿用的'，意思是这是另一种规格——军用规格，或者工业爆破规格。",
+    "related_clues": ["elf_supply_list"],
+    "unlocks_area": null,
+    "clock_advance": null,
+    "npc_gated": true,
+    "npc": "五金行老板",
+    "npc_trust_required": 25
+  }
+}
