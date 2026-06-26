@@ -178,7 +178,7 @@
     "regional_security": "adversarial",
     "hardware_store": "trusted_contact"
   },
-  "_updated": "2026-06-26T21:36:53.685075",
+  "_updated": "2026-06-26T21:55:48.546075",
   "session_id": "20260626_000450",
   "scene_state": {
     "current": "BASE",
@@ -196,9 +196,7 @@
   },
   "area": {
     "current_id": null,
-    "visited": [
-      "chemical_warehouse"
-    ],
+    "visited": [],
     "objects_checked": []
   },
   "clues": {
@@ -214,6 +212,20 @@
       "summary": "测试任务摘要：塔琪米在工业东区侦察ELF活动。",
       "intel_gained": 0,
       "key_discoveries": [],
+      "areas_visited": [],
+      "npcs_encountered": [],
+      "companion_events": []
+    },
+    {
+      "mission_id": "EM-2115-0147",
+      "title": "ELF 背景调查",
+      "completed_at": "2026-06-26T21:55:48.497065",
+      "rating": "unknown",
+      "summary": "回归测试",
+      "intel_gained": 0,
+      "key_discoveries": [
+        "elf_wall_markings"
+      ],
       "areas_visited": [],
       "npcs_encountered": [],
       "companion_events": []
