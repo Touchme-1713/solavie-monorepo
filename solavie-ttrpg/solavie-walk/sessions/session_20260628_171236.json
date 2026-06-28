@@ -1,0 +1,129 @@
+{
+  "character": {
+    "hp": 100,
+    "max_hp": 100,
+    "ac": 12,
+    "money": 30,
+    "inventory": {},
+    "equipment": {
+      "weapons": [
+        {
+          "name": "消音手枪",
+          "template": "pistol",
+          "tags": [
+            "suppressed"
+          ],
+          "owner": "solavie",
+          "mag_state": "full",
+          "desc": "普通的紧凑型手枪配消音器，塔琪米留下的备用枪。枪身有细微划痕——被用过但保养得很好。"
+        }
+      ],
+      "gear": {
+        "兜帽卫衣": {
+          "desc": "深灰色棉质卫衣，帽子够大能遮住银紫色头发。不起眼的款式。",
+          "slot": "body",
+          "bonus": {
+            "type": "ac",
+            "value": 1
+          }
+        },
+        "二手笔记本": {
+          "desc": "塔琪米的旧笔记本，运行着基础AI诊断脚本。小索带着以防万一。",
+          "slot": "bag",
+          "bonus": {
+            "skill": "PERCP:设备诊断",
+            "value": 1
+          }
+        }
+      },
+      "ammo_pool": {
+        "compact_mags": 2
+      }
+    },
+    "relationships": {
+      "五金行老板": {
+        "trust": 15
+      },
+      "塔琪米": {
+        "trust": 90
+      }
+    },
+    "skills": {},
+    "stress": 0
+  },
+  "solavie": {
+    "coefficients": {
+      "SHOOT": 0.4,
+      "STLTH": 0.6,
+      "PERCP": 0.9,
+      "NURSE": 0.3,
+      "TALK": 0.3,
+      "BOND": 0.2
+    },
+    "loyalty": 0,
+    "mood": "",
+    "mood_mod": 0,
+    "blue_fluid": 100
+  },
+  "quests": {
+    "active": null,
+    "completed": 0,
+    "intel_points": 0,
+    "intel_level": 0,
+    "history": []
+  },
+  "narrative": {
+    "chapter": "",
+    "recent_events": [
+      "索拉维尔独自出门散步：在河滨步道遇见拉手风琴的P国老兵（「柳条」乐队键盘手的学生），被认出身上有P国的东西→吐舌头溜走。在河边小公园荡秋千，秋千架勉强撑住合金骨架（检定：成功但有代价）。喂鸽子的老太太说了句「下次再来啊，小姑娘。」"
+    ],
+    "full_log": [
+      {
+        "turn": 2,
+        "event": "索拉维尔独自出门散步：在河滨步道遇见拉手风琴的P国老兵（「柳条」乐队键盘手的学生），被认出身上有P国的东西→吐舌头溜走。在河边小公园荡秋千，秋千架勉强撑住合金骨架（检定：成功但有代价）。喂鸽子的老太太说了句「下次再来啊，小姑娘。」",
+        "time": "2026-06-28T17:12:25.756214"
+      }
+    ],
+    "turn": 2,
+    "focus": 1
+  },
+  "front_clocks": {
+    "elf_countdown": 0,
+    "mspace_lockdown": 0,
+    "ato_intervention": 0
+  },
+  "faction_relations": {
+    "sid": "tacit_asset",
+    "elf": "unknown",
+    "mspace": "unknown",
+    "regional_security": "adversarial"
+  },
+  "scene_state": {
+    "current": "BASE",
+    "previous": "EXPLORE",
+    "transition_narrative": null,
+    "locked": false
+  },
+  "combat_state": {
+    "active": false,
+    "round": 0,
+    "initiative_order": [],
+    "current_index": 0,
+    "enemies": [],
+    "allies": []
+  },
+  "area": {
+    "current_id": null,
+    "visited": [
+      "park_bench"
+    ],
+    "objects_checked": []
+  },
+  "clues": {
+    "discovered": [],
+    "analyzed": []
+  },
+  "mission_archive": [],
+  "_updated": "2026-06-28T17:12:25.756282",
+  "session_id": "20260628_171236"
+}
