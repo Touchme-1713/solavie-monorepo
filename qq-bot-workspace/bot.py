@@ -8,7 +8,7 @@ Solavie QQ Bot — 薇儿的 QQ 化身
 
 使用:
     python bot.py                          # 前台运行
-    nohup python bot.py > bot.log 2>&1 &   # 后台运行
+    nohup python bot.py > logs/bot.log 2>&1 &   # 后台运行
 """
 
 import asyncio
@@ -36,6 +36,19 @@ MAX_REPLY    = 2000
 PID_FILE     = "/tmp/solavie-qq-bot.pid"
 
 _log = botpy.get_logger()
+
+# 重定向 botpy 库日志到 logs/ 目录（默认可写 CWD 下的 botpy.log）
+import logging as _logging
+(WORKSPACE / "logs").mkdir(parents=True, exist_ok=True)
+for _h in list(_log.handlers):
+    try:
+        if hasattr(_h, 'baseFilename') and 'botpy.log' in str(getattr(_h, 'baseFilename', '')):
+            _log.removeHandler(_h)
+            _fh = _logging.FileHandler(str(WORKSPACE / "logs" / "botpy.log"))
+            _fh.setFormatter(_h.formatter)
+            _log.addHandler(_fh)
+    except Exception:
+        pass
 
 # ── 运行时状态 ────────────────────────────────────────────
 MASTER_OPENID = ""                       # main() 中从 config 加载
@@ -195,13 +208,20 @@ PREFIX_TRIGGERS: list[tuple[str, str]] = [
     ("知识库检索:", "_kb_search"),
     ("搜资料：",     "_kb_search"),
     ("搜资料:",     "_kb_search"),
+    ("记一下",       "_save_idea_note"),
+    ("灵感：",       "_save_idea_note"),
+    ("灵感:",        "_save_idea_note"),
+    ("札记：",       "_save_idea_note"),
+    ("札记:",        "_save_idea_note"),
 ]
 
 # 知识库搜索配置
-KB_SEARCH_PY  = "/Users/clstmleng/Projects/knowledge-base/scripts/search.py"
-KB_PYTHON     = "/opt/miniconda3/envs/Solavie/bin/python3"
-KB_TIMEOUT    = 30              # 向量搜索子进程超时（秒）
-KB_FILE_READ  = 600             # 读取命中文档的前 N 字符
+KB_SEARCH_PY   = "/Users/clstmleng/Projects/knowledge-base/scripts/search.py"
+KB_PYTHON      = "/opt/miniconda3/envs/Solavie/bin/python3"
+KB_TIMEOUT     = 30              # 向量搜索子进程超时（秒）
+KB_FILE_READ   = 600             # 读取命中文档的前 N 字符
+KB_IDEAS_DIR   = Path("/Users/clstmleng/Projects/knowledge-base/灵感札记")
+KB_BUILD_INDEX = "/Users/clstmleng/Projects/knowledge-base/scripts/build_index.py"
 
 
 def _get_uptime() -> str:
@@ -341,6 +361,9 @@ class SolavieQQBot(botpy.Client):
                 reply = handler(is_master, user_id)
             # 知识库检索（async + param）
             elif handler_name == "_kb_search":
+                reply = await handler(is_master, param)
+            # 灵感札记保存（async + param）
+            elif handler_name == "_save_idea_note":
                 reply = await handler(is_master, param)
             elif param is not None:
                 reply = handler(is_master, param)
@@ -527,6 +550,189 @@ class SolavieQQBot(botpy.Client):
         )
         _log.info(f"🔍 KB检索 [{query[:40]}] → {hits_summary}")
         return self._truncate(reply)
+
+    # ── 灵感札记保存 ─────────────────────────────────────
+
+    async def _save_idea_note(self, is_master: bool, content: str) -> str:
+        """QQ 端「记一下 / 灵感： / 札记：」触发 → Claude 整理 → 写知识库
+
+        流程: ①Claude 分类+生成标题摘要 ②写入 .md ③异步 build_index
+        降级: Claude 失败时原文保存到 未分类/
+        """
+        if not is_master:
+            return "灵感札记只有 Master 可以存喵～ (*/ω＼*)"
+
+        content = content.strip()
+        if len(content) < 10:
+            return "内容太短了，薇儿不知道怎么整理喵～多写一点吧 (。-`ω´-)"
+
+        prompt = f"""Master 在 QQ 上说了一段灵感/想法，请帮薇儿整理成灵感札记。
+
+要求：
+1. 判断分类: 调度方案 | 元认知 | 学习计划 | 模型与Proxy | 脚本管理 | 生活管理 | 同步方案 | AI协作
+2. 生成标题（≤15字，简洁准确）
+3. 写一句摘要（≤50字，概括核心思路）
+4. 按「背景/方案/关键决策」结构整理正文
+
+输出纯 JSON（不要 markdown 代码块包裹）：
+{{"category": "分类", "title": "标题", "summary": "摘要", "body": "正文"}}
+
+Master 原文：{content}"""
+
+        # 调 Claude 做分类+格式化
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                CLAUDE_BIN,
+                "-p", prompt,
+                "--output-format", "text",
+                "--permission-mode", "bypassPermissions",
+                cwd=str(WORKSPACE),
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            stdout, stderr = await asyncio.wait_for(
+                proc.communicate(), timeout=60
+            )
+        except asyncio.TimeoutError:
+            proc.kill()
+            return self._save_raw_idea(content)
+        except Exception as e:
+            _log.warning(f"灵感札记 Claude 调用失败: {e}")
+            return self._save_raw_idea(content)
+
+        if proc.returncode != 0:
+            _log.warning(f"灵感札记 Claude 非零退出: {stderr.decode()[:200]}")
+            return self._save_raw_idea(content)
+
+        result = stdout.decode().strip()
+
+        # 解析 JSON（容错：去掉可能的 markdown 代码块包裹）
+        if result.startswith("```"):
+            lines = result.split("\n")
+            result = "\n".join(lines[1:-1] if lines[-1].strip() == "```" else lines[1:])
+
+        try:
+            data = json.loads(result)
+        except json.JSONDecodeError:
+            _log.warning(f"灵感札记 JSON 解析失败: {result[:200]}")
+            return self._save_raw_idea(content)
+
+        category = data.get("category", "未分类")
+        title = data.get("title", content[:15])
+        summary = data.get("summary", "")
+        body = data.get("body", content)
+
+        # 分类白名单校验
+        valid_cats = {"调度方案", "元认知", "学习计划", "模型与Proxy",
+                      "脚本管理", "生活管理", "同步方案", "AI协作"}
+        if category not in valid_cats:
+            category = "未分类"
+
+        # 确保目录存在
+        cat_dir = KB_IDEAS_DIR / category
+        cat_dir.mkdir(parents=True, exist_ok=True)
+        (KB_IDEAS_DIR / "未分类").mkdir(parents=True, exist_ok=True)
+
+        # 文件名去重
+        safe_title = title.replace("/", "-").replace("\\", "-")
+        filepath = cat_dir / f"{safe_title}.md"
+        counter = 2
+        while filepath.exists():
+            filepath = cat_dir / f"{safe_title}-{counter}.md"
+            counter += 1
+
+        # 组装 Markdown
+        today = _time.strftime("%Y-%m-%d")
+        md = f"""---
+type: idea
+category: {category}
+tags: []
+created: {today}
+updated: {today}
+status: 草稿
+---
+
+# {title}
+
+> 摘要：{summary}
+
+## 背景 / 痛点
+
+{body}
+
+## 相关笔记
+
+<!-- 后续手动补充 -->
+
+## 版本记录
+
+- {today}: QQ 端灵感记录
+"""
+        filepath.write_text(md, encoding="utf-8")
+        _log.info(f"📝 灵感札记已存: {category}/{safe_title}.md")
+
+        # 异步更新向量索引（不阻塞回复）
+        try:
+            asyncio.create_task(self._build_index_async())
+        except Exception:
+            pass
+
+        return f"📝 已存灵感札记 → {category}/{safe_title}.md"
+
+    def _save_raw_idea(self, content: str) -> str:
+        """降级：Claude 失败时原文保存到未分类"""
+        try:
+            cat_dir = KB_IDEAS_DIR / "未分类"
+            cat_dir.mkdir(parents=True, exist_ok=True)
+
+            today = _time.strftime("%Y-%m-%d")
+            now = _time.strftime("%H:%M")
+            safe_title = content[:15].replace("/", "-").replace("\n", " ")
+            filepath = cat_dir / f"{safe_title}.md"
+            counter = 2
+            while filepath.exists():
+                filepath = cat_dir / f"{safe_title}-{counter}.md"
+                counter += 1
+
+            md = f"""---
+type: idea
+category: 未分类
+tags: [待整理]
+created: {today}
+updated: {today}
+status: 草稿
+---
+
+# {safe_title}
+
+> 摘要：{content[:50]}
+
+## 原文
+
+{content}
+
+## 版本记录
+
+- {today} {now}: QQ 端灵感记录（原文保存，待手动整理）
+"""
+            filepath.write_text(md, encoding="utf-8")
+            _log.info(f"📝 灵感札记(降级) 已存: 未分类/{safe_title}.md")
+            return f"📝 已存灵感札记 → 未分类/{safe_title}.md\n（格式整理失败，原文保存，Master 有空再整理喵～）"
+        except Exception as e:
+            _log.error(f"灵感札记降级保存失败: {e}")
+            return "唔…灵感札记保存失败了，记在脑子里了喵 (；′⌒`)"
+
+    async def _build_index_async(self):
+        """后台异步更新向量索引"""
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                KB_PYTHON, KB_BUILD_INDEX, "--incremental",
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            # 不等待，fire-and-forget
+        except Exception:
+            pass
 
     # ── 私聊消息 ───────────────────────────────────────────
 

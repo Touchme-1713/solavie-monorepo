@@ -1,6 +1,5 @@
 # 运行时日志
-bot.log
-botpy.log
+logs/
 
 # 用户会话映射 (含 openid)
 sessions.json
