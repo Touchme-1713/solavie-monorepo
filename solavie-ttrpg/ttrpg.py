@@ -12,13 +12,14 @@ ttrpg.py — 🎲 TTRPG 引擎 · 兼容路由入口
 可用剧本:
   - flower-crown     🎀 花冠与火铳
   - lunar-prequel    🔥 灰烬纪元
+  - solavie-walk     ☕ 索拉维尔独行
 """
 import sys
 import os
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).parent
-VALID_CAMPAIGNS = ["flower-crown", "lunar-prequel"]
+VALID_CAMPAIGNS = ["flower-crown", "lunar-prequel", "solavie-walk"]
 
 
 def main():

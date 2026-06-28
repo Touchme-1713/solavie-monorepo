@@ -1,0 +1,30 @@
+{
+  "_meta": {
+    "campaign": "solavie-walk",
+    "note": "轻量线索——仅叙事用途，不推进主线剧情。"
+  },
+  "mrobot_ad": {
+    "id": "mrobot_ad",
+    "name": "旗舰店广告海报",
+    "area": "mrobot_showroom",
+    "importance": "minor",
+    "unlock_skill": "PERCP:侦查",
+    "unlock_dc": 10,
+    "raw_facts": "落地玻璃橱窗里的广告海报。最新M-robot家用陪伴型，带语音情感识别。宣传语是「让每一天都有温度」。玻璃反光里映出一个银紫色头发的女孩——和橱窗里的仿生人只隔了五米和一层玻璃。",
+    "analyzed_facts": "海报上的仿生人和索拉维尔来自同一家工厂。但海报里的那个是商品——有保修卡、有使用手册、有法律上承认的「主人」。索拉维尔没有这些。她有的只是塔琪米留在抽屉里的备用钥匙。",
+    "related_clues": [],
+    "unlocks_area": null
+  },
+  "old_book": {
+    "id": "old_book",
+    "name": "P国战争回忆录",
+    "area": "bookshop_alley",
+    "importance": "minor",
+    "unlock_skill": "PERCP:侦查",
+    "unlock_dc": 12,
+    "raw_facts": "书店最里面那排书架上的旧书。P国文，封面已磨损。书页边缘有铅笔批注——字迹潦草但分析精准。批注的日期是十年前。批注人的签名只有一个字母：'Z'。",
+    "analyzed_facts": "这本回忆录详细记录了P国最后几年的地面战役。批注人的军事分析极其专业——不像普通读者。日期和内容指向P国战败前夕，一个叫Z的人在这本书的空白处写下了对每一场战役的复盘。",
+    "related_clues": [],
+    "unlocks_area": null
+  }
+}

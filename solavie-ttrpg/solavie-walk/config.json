@@ -1,0 +1,214 @@
+{
+  "_meta": {
+    "name": "索拉维尔独行支线 · 某天下午的B市",
+    "id": "solavie-walk",
+    "version": "0.1",
+    "description": "塔琪米被总管喊去加班搞材料。索拉维尔独自换兜帽卫衣在B市随意转转。"
+  },
+  "system": {
+    "dice_core": "d10",
+    "formula": "D10 + STAT + SKILL vs DV",
+    "cost_gradient": true
+  },
+  "skills": {
+    "SHOOT": {
+      "name": "射击", "emoji": "🎯", "stat": "DEX",
+      "subskills": ["手枪", "步枪", "霰弹枪", "冲锋枪"],
+      "base": 5
+    },
+    "STLTH": {
+      "name": "潜行", "emoji": "🥷", "stat": "DEX",
+      "subskills": ["隐匿", "盗窃", "尾随"],
+      "base": 3
+    },
+    "PERCP": {
+      "name": "感知", "emoji": "👁️", "stat": "WIS",
+      "subskills": ["侦查", "设备诊断", "信号分析"],
+      "base": 4
+    },
+    "NURSE": {
+      "name": "护理", "emoji": "💊", "stat": "INT",
+      "subskills": ["急救", "手术", "合成人维修"],
+      "base": 3
+    },
+    "TALK": {
+      "name": "交涉", "emoji": "💬", "stat": "CHA",
+      "subskills": ["说服", "恐吓", "套话"],
+      "base": 5
+    },
+    "BOND": {
+      "name": "羁绊", "emoji": "💖", "stat": "CHA",
+      "subskills": ["安抚", "共鸣", "指令"],
+      "base": 4
+    }
+  },
+  "archetypes": {
+    "normal": {
+      "name": "普通",
+      "hp_base": 10,
+      "armor_sp": [0, 0],
+      "weapon_tier": "none",
+      "tag_limit": 0
+    },
+    "light": {
+      "name": "轻装",
+      "hp_base": 15,
+      "armor_sp": [1, 2],
+      "weapon_tier": "sidearm",
+      "tag_limit": 1,
+      "allowed_templates": ["pistol", "smg"]
+    },
+    "heavy": {
+      "name": "重装",
+      "hp_base": 25,
+      "armor_sp": [3, 5],
+      "weapon_tier": "longarm",
+      "tag_limit": 2,
+      "allowed_templates": ["assault_rifle", "shotgun", "marksman_rifle", "lmg"]
+    },
+    "specialized": {
+      "name": "特化",
+      "hp_base": null,
+      "armor_sp": null,
+      "weapon_tier": "any",
+      "tag_limit": null
+    }
+  },
+  "combat": {
+    "range_table": {
+      "point_blank": {"dv": 10, "max_m": 3, "name": "贴脸"},
+      "near": {"dv": 13, "max_m": 12, "name": "近"},
+      "medium": {"dv": 15, "max_m": 50, "name": "中"},
+      "long": {"dv": 18, "max_m": 200, "name": "远"},
+      "extreme": {"dv": 22, "max_m": 999, "name": "极远"}
+    },
+    "bodyparts": {
+      "head": {"hit_on": [1, 2], "damage_mult": 2.0, "hp_base": 10, "name": "头部"},
+      "torso": {"hit_on": [3, 4, 5], "damage_mult": 1.0, "hp_base": 20, "name": "躯干"},
+      "right_arm": {"hit_on": [6, 7], "damage_mult": 0.5, "hp_base": 10, "name": "右臂"},
+      "left_arm": {"hit_on": [8, 9], "damage_mult": 0.5, "hp_base": 10, "name": "左臂"},
+      "legs": {"hit_on": [10], "damage_mult": 0.5, "hp_base": 12, "name": "双腿"}
+    },
+    "cover_types": {
+      "half": {"dv_bonus": 2, "destructible": false, "name": "半掩体"},
+      "full": {"dv_bonus": 4, "destructible": false, "name": "全掩体"},
+      "fragile": {"dv_bonus": 2, "hp": 15, "sp": 0, "destructible": true, "name": "脆弱掩体"},
+      "solid": {"dv_bonus": 2, "hp": 30, "sp": 5, "destructible": true, "name": "坚固掩体"}
+    },
+    "killzone": {"dv_penalty": 2}
+  },
+  "stress": {
+    "thresholds": [
+      {"max": 5, "name": "冷静", "penalty": 0},
+      {"max": 10, "name": "紧张", "penalty": -1},
+      {"max": 15, "name": "压迫", "penalty": -2},
+      {"max": 20, "name": "崩溃", "penalty": -4},
+      {"max": 99, "name": "裂解", "penalty": -99}
+    ],
+    "sources": {}
+  },
+  "scene": {
+    "location": "SID外勤公寓，工业区边缘17层。塔琪米不在家。",
+    "starting_turn": 1
+  },
+  "character": {
+    "name": "索拉维尔",
+    "hp": 100,
+    "max_hp": 100,
+    "ac": 12,
+    "money": 30,
+    "attributes": {
+      "STR": {"value": 14, "mod": 2, "name": "力量"},
+      "DEX": {"value": 14, "mod": 2, "name": "敏捷"},
+      "CON": {"value": 16, "mod": 3, "name": "体质"},
+      "INT": {"value": 18, "mod": 4, "name": "智力"},
+      "WIS": {"value": 14, "mod": 2, "name": "感知"},
+      "CHA": {"value": 16, "mod": 3, "name": "魅力"}
+    },
+    "default_inventory": {},
+    "default_equipment": {
+      "weapons": [
+        {
+          "name": "消音手枪",
+          "template": "pistol",
+          "tags": ["suppressed"],
+          "owner": "solavie",
+          "mag_state": "full",
+          "desc": "普通的紧凑型手枪配消音器，塔琪米留下的备用枪。枪身有细微划痕——被用过但保养得很好。"
+        }
+      ],
+      "gear": {
+        "兜帽卫衣": {
+          "desc": "深灰色棉质卫衣，帽子够大能遮住银紫色头发。不起眼的款式。",
+          "slot": "body",
+          "bonus": {"type": "ac", "value": 1}
+        },
+        "二手笔记本": {
+          "desc": "塔琪米的旧笔记本，运行着基础AI诊断脚本。小索带着以防万一。",
+          "slot": "bag",
+          "bonus": {"skill": "PERCP:设备诊断", "value": 1}
+        }
+      },
+      "ammo_pool": {"compact_mags": 2}
+    },
+    "default_relationships": {
+      "五金行老板": {"trust": 15},
+      "塔琪米": {"trust": 90}
+    }
+  },
+  "companion": {
+    "enabled": false,
+    "name": "",
+    "type": "",
+    "loyalty": 0,
+    "mood": "",
+    "mood_mod": 0,
+    "attributes": {},
+    "coefficients": {}
+  },
+  "coefficients": {
+    "SHOOT": {"name": "射击", "emoji": "🎯", "value": 0.4, "max": 1.6, "attr": "DEX"},
+    "STLTH": {"name": "潜行", "emoji": "🥷", "value": 0.6, "max": 1.8, "attr": "DEX"},
+    "PERCP": {"name": "感知", "emoji": "👁️", "value": 0.9, "max": 2.0, "attr": "WIS"},
+    "NURSE": {"name": "护理", "emoji": "💊", "value": 0.3, "max": 1.2, "attr": "INT"},
+    "TALK": {"name": "交涉", "emoji": "💬", "value": 0.3, "max": 1.2, "attr": "CHA"},
+    "BOND": {"name": "羁绊", "emoji": "💖", "value": 0.2, "max": 1.8, "attr": "CHA"}
+  },
+  "quests": {
+    "pool": []
+  },
+  "shop": {
+    "items": []
+  },
+  "intel": {
+    "tiers": [
+      {"points": 0, "name": "平常的下午", "desc": "只是一个普通的下午，在B市随便走走。"}
+    ]
+  },
+  "training": {
+    "scenarios": [],
+    "growth_table": {}
+  },
+  "dc_hints": {
+    "easy": ["小菜一碟喵~", "正常人都能办到 (｡･ω･｡)", "手指一碰就知道"],
+    "medium": ["需要点运气呢", "不是那么容易，但也不是不可能", "得花点功夫"],
+    "hard": ["这可不容易喵！", "相当危险，准备充分才行 (>_<)", "搞不好会出大事..."]
+  },
+  "intimacy": {
+    "directions": {
+      "father_daughter": "守护者",
+      "sibling": "兄妹",
+      "partner": "伴侣",
+      "transition": "过渡态"
+    }
+  },
+  "settlement": {
+    "rewards": {
+      "fail": {"mult": 0.0, "growth_mult": -1.0},
+      "partial": {"mult": 0.4, "growth_mult": 0.4},
+      "success": {"mult": 1.0, "growth_mult": 1.0},
+      "great": {"mult": 2.0, "growth_mult": 1.6},
+      "legend": {"mult": 4.0, "growth_mult": 2.0}
+    }
+  }
+}

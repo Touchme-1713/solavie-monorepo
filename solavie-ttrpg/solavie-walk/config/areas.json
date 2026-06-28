@@ -1,0 +1,122 @@
+{
+  "_meta": {
+    "campaign": "solavie-walk",
+    "note": "B市探索区域——工业区边缘 + 市中心。物件可关联线索（可选，不强制）。"
+  },
+  "sid_apartment": {
+    "name": "SID外勤公寓",
+    "state": "BASE",
+    "objects": [
+      {"id": "tachimi_desk", "desc": "塔琪米的办公桌。笔记本合着，咖啡杯底剩了一圈褐色残迹。便签上潦草地写着'总管催材料，午前得交'", "clue_id": null},
+      {"id": "closet_mirror", "desc": "衣柜门上的全身镜。镜子里是一个银紫色头发的合成人少女，穿着深灰兜帽卫衣", "clue_id": null},
+      {"id": "window_view", "desc": "17层窗外，冷却塔蒸汽在午后阳光里散成雾。河湾和工业东区的烟囱线一览无余", "clue_id": null}
+    ],
+    "sensory": "公寓安静得只剩二手笔记本风扇的嗡嗡声。窗外偶尔传来远处轻轨进站的金属摩擦声。",
+    "exits": ["hardware_store", "industrial_alley"],
+    "hazards": []
+  },
+  "hardware_store": {
+    "name": "五金行",
+    "state": "BASE",
+    "objects": [
+      {"id": "boss_counter", "desc": "收银台后面，老板在用搪瓷杯喝茶。看见小索进来抬了抬下巴——他认得这姑娘", "clue_id": null},
+      {"id": "parts_shelf", "desc": "铁皮货架从地板堆到天花板。各种零件分装在没贴标签的纸箱里", "clue_id": null},
+      {"id": "street_view", "desc": "门口望出去，工业区街道空空荡荡。下午这个时间大部分人都在上班", "clue_id": null}
+    ],
+    "sensory": "五金行的空气里全是机油和金属屑的味道。暖黄的灯泡用铁丝吊在货架上方，轻轻晃着。",
+    "exits": ["sid_apartment", "industrial_alley"],
+    "hazards": []
+  },
+  "industrial_alley": {
+    "name": "公寓后巷",
+    "state": "EXPLORE",
+    "objects": [
+      {"id": "wall_graffiti", "desc": "墙上喷着新旧交叠的涂鸦。有一幅画的是一只猫，但被人用黑色喷漆打了个叉", "clue_id": null},
+      {"id": "fire_escape", "desc": "防火梯上蹲着一只橘猫，眯着眼睛晒太阳。它完全不理会路过的人", "clue_id": null},
+      {"id": "vending_machine", "desc": "锈迹斑斑的自动售货机，还在运行。里面只有一种饮料——绿色罐子的运动汽水", "clue_id": null},
+      {"id": "bus_sign", "desc": "褪色的公交站牌。3号线自动巴士，下一站轻轨站，每15分钟一班", "clue_id": null}
+    ],
+    "sensory": "后巷比街上安静。风从冷却塔方向吹来，带着温热的水汽。远处轻轨进站的金属摩擦声每隔几分钟响起一次。",
+    "exits": ["sid_apartment", "hardware_store", "downtown_station"],
+    "hazards": []
+  },
+  "downtown_station": {
+    "name": "B市轻轨站",
+    "state": "MISSION",
+    "overview": "三节车厢的自动轻轨刚刚驶离，站台上只剩几个低头看手机的人。自动售票机闪着绿光。站外是市中心方向的十字路口，人流量适中。",
+    "entry_zones": ["riverside_walk", "bookshop_alley", "convenience_store"],
+    "clock_advance": null,
+    "clock_on_entry": null
+  },
+  "riverside_walk": {
+    "name": "河滨步道",
+    "state": "EXPLORE",
+    "parent_mission": "downtown_station",
+    "objects": [
+      {"id": "old_rail_tracks", "desc": "旧工业码头的窄轨铁路还嵌在地砖里，铁轨磨得发亮。轨缝里长着枯草", "clue_id": null},
+      {"id": "river_view", "desc": "河水在午后的光线下泛着灰绿。对岸是工业东区的烟囱线。水面上偶尔漂过一片机油虹彩", "clue_id": null},
+      {"id": "street_performer", "desc": "一个戴眼镜的中年人在拉手风琴。琴箱上贴着褪色的贴纸——P国文的乐队标志。他拉的调子很慢，不急不慌", "clue_id": null},
+      {"id": "bench_plaque", "desc": "河边长椅靠背上的铜牌刻着一个人名和两行日期。铜牌被擦得很亮——有人经常来", "clue_id": null}
+    ],
+    "sensory": "河风吹来水汽和淡淡的机油味。手风琴的声音顺着步道飘了很远。偶尔有慢跑的人从身后经过，脚步在铺地砖上发出柔软的摩擦声。",
+    "exits": ["downtown_station", "park_bench"],
+    "hazards": []
+  },
+  "bookshop_alley": {
+    "name": "旧书街",
+    "state": "EXPLORE",
+    "parent_mission": "downtown_station",
+    "objects": [
+      {"id": "book_cart", "desc": "店门口的手推车上堆着旧杂志和过期的技术手册。最上面一本的封面是M-robot第一代家用型的广告", "clue_id": null},
+      {"id": "dusty_shelf", "desc": "店里最里面的一排书架。标签写着'军事史/回忆录'。大部分是P国文的旧书，纸页发黄", "clue_id": "old_book"},
+      {"id": "shopkeeper", "desc": "旧书店老板是个瘦小的老头，戴着老花镜在柜台上用铅笔填字谜。抬头看了小索一眼，又低下头去——'随便看。'", "clue_id": null},
+      {"id": "cat_sleeping", "desc": "一只黑白花猫在窗台上睡觉。阳光正好照在它的肚子上", "clue_id": null}
+    ],
+    "sensory": "旧书街的空气里有纸张老化的味道，混着隔壁面包店偶尔飘来的酵母甜香。几家铺子挤在一起，门口的风铃在不同节奏里响着。",
+    "exits": ["downtown_station", "convenience_store"],
+    "hazards": []
+  },
+  "convenience_store": {
+    "name": "24小时便利店",
+    "state": "EXPLORE",
+    "parent_mission": "downtown_station",
+    "objects": [
+      {"id": "night_clerk", "desc": "收银台后面站着一个M-robot基座型号。它的面部表情固定在一个礼貌的微笑上。'欢迎光临。'声音和索拉维尔来自同一家工厂", "clue_id": null},
+      {"id": "magazine_rack", "desc": "杂志架上摆着今天的报纸和几本技术周刊。头版标题：M-Space宣布新一代仿生关节专利", "clue_id": null},
+      {"id": "hot_drink_section", "desc": "热饮柜里的罐装咖啡冒着蒸汽。旁边的保温柜里是包子和饭团，包装袋上印着自动烹饪时间——十分钟前", "clue_id": null},
+      {"id": "hoodie_display", "desc": "角落的简易服装架。几件纯色卫衣挂在上面。深灰色的那件和索拉维尔身上这件一模一样", "clue_id": null}
+    ],
+    "sensory": "便利店的荧光灯发出平稳的嗡鸣。空调温度开得低，空气里有热包子和消毒清洁剂的混合气味。自动门每开一次就叮咚一声。",
+    "exits": ["downtown_station", "bookshop_alley", "mrobot_showroom"],
+    "hazards": []
+  },
+  "mrobot_showroom": {
+    "name": "M-robot CBD旗舰店外围",
+    "state": "EXPLORE",
+    "parent_mission": "downtown_station",
+    "objects": [
+      {"id": "display_window", "desc": "落地玻璃橱窗里站着一排最新的家庭陪伴型仿生人。她们的姿势完美对称。广告语印在玻璃上——「让每一天都有温度」", "clue_id": "mrobot_ad"},
+      {"id": "glass_reflection", "desc": "玻璃反光里映出一个穿兜帽卫衣的银紫色头发女孩。和橱窗里的仿生人只隔了五米和一层玻璃", "clue_id": null},
+      {"id": "security_guard", "desc": "旗舰店门口的安保。制服干净笔挺。他的视线在索拉维尔身上停了一秒——不是因为认出了什么，只是因为她的头发颜色", "clue_id": null},
+      {"id": "sidewalk_cafe", "desc": "旗舰店隔壁的露天咖啡馆。两个上班族在讨论项目进度，笔记本电脑的风扇呼呼地转", "clue_id": null}
+    ],
+    "sensory": "CBD的空气比工业区干净得多。这里的街道有行道树，地砖没有裂缝。旗舰店的玻璃幕墙把午后阳光反射成柔和的白光。",
+    "exits": ["convenience_store", "park_bench"],
+    "hazards": ["security_notice"],
+    "combat_dv_mod": 0
+  },
+  "park_bench": {
+    "name": "河边小公园",
+    "state": "EXPLORE",
+    "parent_mission": "downtown_station",
+    "objects": [
+      {"id": "pigeon_feeder", "desc": "一个老太太坐在长椅上，从纸袋里一把一把地撒面包屑。鸽子围着她转成一个不规则的圈", "clue_id": null},
+      {"id": "children_playground", "desc": "滑梯和秋千上没有人。秋千在风里轻轻晃着，链条发出的声音很细", "clue_id": null},
+      {"id": "old_tree", "desc": "公园中央的大树，树干上钉着一块褪色的木牌：'B市工业区绿化工程 2103'。已经二十多年了", "clue_id": null},
+      {"id": "sky_view", "desc": "从这个角度看，工业东区的烟囱线正好落在夕阳的方向。冷却塔的蒸汽被染成了淡粉色", "clue_id": null}
+    ],
+    "sensory": "公园里很安静。鸽子咕咕叫着，翅膀扑腾的声音被草地吸收了一半。面包屑落在石板路上的声音比想象中要响。",
+    "exits": ["riverside_walk", "mrobot_showroom", "downtown_station"],
+    "hazards": []
+  }
+}
