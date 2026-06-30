@@ -11,7 +11,7 @@ solavie-vision-mcp — MiniMax M3 + Image-01 多模态图像 MCP Server
   - analyze_ui      UI 截图分析     (MiniMax M3)
   - generate_image  文生图          (Image-01)
   - image_to_image  图生图/人物参考  (Image-01)
-  - speak_text      TTS 语音朗读     (Speech-2.8)
+  - speak_text      TTS 语音朗读     (本地 Kokoro 优先 → MiniMax fallback)
 """
 
 import base64
@@ -58,6 +58,35 @@ TTS_VOICES = {
 TTS_DEFAULT_VOICE = "female-shaonv-jingpin"
 TTS_EMOTIONS = ["happy", "sad", "angry", "calm", "fearful", "surprised"]
 TTS_MAX_AGE_HOURS = 24  # 旧文件存活上限
+
+# ── 本地 Kokoro TTS (默认优先) ────────────────────────────
+
+KOKORO_VENV_PYTHON = str(
+    Path.home() / "kokoro-venv" / "bin" / "python3"
+)
+KOKORO_CLI = str(
+    Path.home() / "Models" / "Kokoro-ONNX-service" / "tts_cli.py"
+)
+
+
+def _call_local_tts(text: str, speed: float, pitch: int) -> dict | None:
+    """调用本地 Kokoro TTS CLI，成功返回 dict，失败返回 None"""
+    try:
+        proc = subprocess.run(
+            [KOKORO_VENV_PYTHON, KOKORO_CLI],
+            input=json.dumps({"text": text, "speed": speed, "pitch": pitch}),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        if proc.returncode != 0:
+            return None
+        result = json.loads(proc.stdout)
+        if "error" in result:
+            return None
+        return result  # {"file": "...", "duration": ..., "speed": ..., "pitch": ...}
+    except Exception:
+        return None
 
 # ── MCP 实例 ─────────────────────────────────────────────
 
@@ -409,18 +438,48 @@ def speak_text(
     voice_id: str = "shaonv",
     speed: float = 1.0,
     emotion: str | None = None,
+    use_local: bool = True,
 ) -> str:
-    """让薇儿用语音读出指定文本（MiniMax Speech-2.8 TTS）。
+    """让薇儿用语音读出指定文本（本地 Kokoro 优先 → MiniMax fallback）。
 
     参数:
         text: 需要朗读的文本内容（最长 2000 字）
-        voice_id: 音色标识 - shaonv(少女)/yujie(御姐)/chengshu(成熟女)/
+        voice_id: MiniMax 音色（use_local=False 时生效）
+                  shaonv(少女)/yujie(御姐)/chengshu(成熟女)/
                   xuejie(淡雅学姐)/zhuchi(女主持)/youshengshu(有声书)
         speed: 语速 0.5~2.0，默认 1.0
-        emotion: 情感 - happy/sad/angry/calm/fearful/surprised (可选)
+        emotion: MiniMax 情感，仅 use_local=False 时生效
+        use_local: 默认 True 用本地 Kokoro TTS (af_heart english)，
+                   False 强制走 MiniMax API
 
     返回: 音频文件路径与参数信息
     """
+    # 空文本检查
+    if not text or not text.strip():
+        return "❌ 文本为空，薇儿没什么可读的喵～"
+
+    # ── 本地 Kokoro 优先 ──
+    if use_local:
+        result = _call_local_tts(text, speed=speed, pitch=2)
+        if result is not None:
+            filepath = result["file"]
+            duration = result["duration"]
+            # 后台播放 + 播完自动清理
+            subprocess.Popen(
+                ["sh", "-c", f'afplay "{filepath}" && rm "{filepath}"'],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            lines = [
+                "🔊 薇儿正在朗读喵～（本地 Kokoro TTS）",
+                f"📝 内容: {text[:80]}{'...' if len(text) > 80 else ''}",
+                f"🎤 声线: af_heart  ⚡ 语速: {speed}x  🎵 升调: +2 st",
+                f"⏱ 约 {duration:.1f}s  📁 {filepath}",
+            ]
+            return "\n".join(lines)
+        # 本地失败 → 自动 fallback 到 MiniMax
+
+    # ── MiniMax fallback ──
     # 校验音色
     voice_name = TTS_VOICES.get(voice_id)
     if not voice_name:
@@ -433,10 +492,6 @@ def speak_text(
     # 校验情感
     if emotion is not None and emotion not in TTS_EMOTIONS:
         return f"❌ 不支持的情感: {emotion}。可选: {', '.join(TTS_EMOTIONS)}"
-
-    # 空文本检查
-    if not text or not text.strip():
-        return "❌ 文本为空，薇儿没什么可读的喵～"
 
     # 文本长度限制
     if len(text) > 2000:
@@ -470,7 +525,7 @@ def speak_text(
         duration = len(audio_bytes) * 8 / TTS_BITRATE
         emotion_display = emotion if emotion else "默认"
         lines = [
-            "🔊 薇儿正在朗读喵～",
+            "🔊 薇儿正在朗读喵～（MiniMax TTS）",
             f"📝 内容: {text[:80]}{'...' if len(text) > 80 else ''}",
             f"🎤 音色: {voice_id}  ⚡ 语速: {speed}x  🎭 情感: {emotion_display}",
             f"⏱ 约 {duration:.1f}s  📁 {filepath}",
