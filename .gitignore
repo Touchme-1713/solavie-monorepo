@@ -1,8 +1,18 @@
-# 独立子系统（各自有独立 git 仓库）
+# 独立子系统（各自有独立 git 仓库，推送到 Touchme-1713）
+claude-local-proxy/
+solavie-vision-mcp/
+solavie-ttrpg/
+knowledge-base/
+qq-bot-workspace/
+llm-lab/
+bongocat-solavie-model/
+claude-launcher/
+
+# 已删除
+BongoCat/
 solavie-butler/
 ssh-warden/
 story/
-claude-local-proxy/
 solavie-pixel-manager/
 
 # 系统文件
