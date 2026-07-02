@@ -17,6 +17,7 @@ solavie-vision-mcp — MiniMax M3 + Image-01 多模态图像 MCP Server
 import base64
 import json
 import os
+import socket
 import subprocess
 import sys
 import uuid
@@ -87,6 +88,36 @@ def _call_local_tts(text: str, speed: float, pitch: int) -> dict | None:
         return result  # {"file": "...", "duration": ..., "speed": ..., "pitch": ...}
     except Exception:
         return None
+
+
+def _call_tts_daemon(text: str, speed: float = 0.85, pitch: int = 2) -> dict | None:
+    """通过 Unix Socket 连接 TTS 守护进程，成功返回 dict，失败返回 None"""
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.settimeout(30)  # 合成 + 模型加载可能需几秒
+    try:
+        sock.connect("/tmp/claude-tts.sock")
+        req = json.dumps({"text": text, "speed": speed, "pitch": pitch})
+        sock.sendall(req.encode())
+        sock.shutdown(socket.SHUT_WR)
+
+        raw = b""
+        while True:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            raw += chunk
+
+        result = json.loads(raw.decode())
+        if "error" in result:
+            return None
+        return result
+    except Exception:
+        return None
+    finally:
+        try:
+            sock.close()
+        except OSError:
+            pass
 
 # ── MCP 实例 ─────────────────────────────────────────────
 
@@ -458,18 +489,28 @@ def speak_text(
     if not text or not text.strip():
         return "❌ 文本为空，薇儿没什么可读的喵～"
 
-    # ── 本地 Kokoro 优先 ──
+    # ── 本地 Kokoro 守护进程优先 ──
     if use_local:
-        result = _call_local_tts(text, speed=speed, pitch=2)
+        result = _call_tts_daemon(text, speed=speed, pitch=2)
         if result is not None:
             filepath = result["file"]
             duration = result["duration"]
-            # 后台播放 + 播完自动清理
-            subprocess.Popen(
-                ["sh", "-c", f'afplay "{filepath}" && rm "{filepath}"'],
+            # 阻塞播放 + 播完清理（保证串行，防止音频重叠）
+            subprocess.run(
+                ["afplay", filepath],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
+            try:
+                os.remove(filepath)
+            except OSError:
+                pass
+            # 去重标记：告知 Stop Hook 此文本已播放
+            try:
+                with open("/tmp/claude-tts-last-text", "w") as f:
+                    f.write(text)
+            except OSError:
+                pass
             lines = [
                 "🔊 薇儿正在朗读喵～（本地 Kokoro TTS）",
                 f"📝 内容: {text[:80]}{'...' if len(text) > 80 else ''}",
@@ -477,7 +518,8 @@ def speak_text(
                 f"⏱ 约 {duration:.1f}s  📁 {filepath}",
             ]
             return "\n".join(lines)
-        # 本地失败 → 自动 fallback 到 MiniMax
+        # 守护进程未运行 → 菜单栏已静音
+        return "🔇 TTS 已静音（菜单栏 Toggle 关闭）"
 
     # ── MiniMax fallback ──
     # 校验音色
@@ -511,12 +553,16 @@ def speak_text(
         filepath = TTS_DIR / filename
         filepath.write_bytes(audio_bytes)
 
-        # 后台播放 + 播完自动清理
-        subprocess.Popen(
-            ["sh", "-c", f'afplay "{filepath}" && rm "{filepath}"'],
+        # 阻塞播放 + 播完清理
+        subprocess.run(
+            ["afplay", str(filepath)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
+        try:
+            os.remove(filepath)
+        except OSError:
+            pass
 
         # 顺便清理超过 24h 的旧文件（防止僵尸残留）
         _cleanup_old_tts()
